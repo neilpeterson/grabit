@@ -1,0 +1,137 @@
+# Grabit — Tasks
+
+Task breakdown for the milestones in [SPEC.md](SPEC.md) §9. FR and NFR
+references point to SPEC.md. Check off each task as it is completed.
+
+## M0 — Environment setup
+
+- [ ] Install Xcode 15 or later (or decide to build with Swift Package Manager only)
+- [ ] Turn off Rosetta for the terminal so tools run natively on arm64
+- [ ] Confirm `xcodebuild -version` and `swift --version` work
+
+## M1 — Skeleton, full-screen capture, border, output
+
+### Project skeleton
+- [ ] Create the Xcode project `Grabit` (bundle ID `com.neilpeterson.grabit`, macOS 14 target, universal build)
+- [ ] Create the `GrabitTests` unit test target
+- [ ] Create the folder layout from SPEC §7
+- [ ] Set `LSUIElement = YES` so there is no Dock icon (FR-1)
+- [ ] Configure entitlements: App Sandbox off (simpler for global hotkeys and file saving), hardened runtime on
+
+### Menu bar shell
+- [ ] `MenuBarController` with an `NSStatusItem` and icon
+- [ ] Menu items: Capture Full Screen, Quit (other items added in later milestones) (FR-2)
+
+### Permissions
+- [ ] `PermissionManager`: check Screen Recording access (`CGPreflightScreenCaptureAccess`)
+- [ ] Request access on first capture (`CGRequestScreenCaptureAccess`)
+- [ ] Alert explaining why access is needed, with a button that opens System Settings (FR-5)
+- [ ] Handle denied access without crashing or hanging (FR-6)
+
+### Full-screen capture
+- [ ] `ScreenCapturer`: capture the display under the mouse pointer with `SCScreenshotManager` (FR-9)
+- [ ] Capture at native pixel resolution (FR-11)
+- [ ] Exclude Grabit's own windows from the capture (FR-12)
+- [ ] `CaptureCoordinator` running the pipeline: trigger → capture → border → output
+
+### Border
+- [ ] `BorderRenderer`: pure `CGImage → CGImage`, draws the border outside the image (FR-20)
+- [ ] Support border width and color parameters (defaults: 1 px, black)
+- [ ] Unit tests: output size grows by 2 × width, edge pixels are the border color, inner pixels are unchanged
+
+### Output
+- [ ] `ClipboardWriter`: put the PNG on the pasteboard (FR-21)
+- [ ] `FileWriter`: save the PNG to `~/Pictures/Grabit`, creating the folder if needed (FR-22)
+- [ ] `FilenameFormatter`: `Grabit yyyy-MM-dd 'at' HH.mm.ss.png`, with a ` (n)` suffix on collisions (FR-23)
+- [ ] Unit tests for `FilenameFormatter`, including collisions
+- [ ] Hard-code the output action to Both for now (made configurable in M3)
+- [ ] Confirmation sound after a capture (FR-25)
+- [ ] Surface write errors to the user (NFR-5)
+
+### M1 check
+- [ ] Full-screen capture produces a bordered PNG on the clipboard and on disk, on Retina and non-Retina displays
+
+## M2 — Region, window, and delayed capture
+
+### Region capture (FR-7)
+- [ ] `RegionSelectionOverlay`: dimmed borderless window on every display
+- [ ] Drag to select, with a crosshair and live pixel dimensions
+- [ ] Esc cancels; releasing the mouse captures
+- [ ] Limit the selection to a single display
+- [ ] Convert from points to pixels correctly on mixed-scale setups (NFR-3)
+- [ ] Capture the selected rectangle with ScreenCaptureKit
+
+### Window capture (FR-8)
+- [ ] `WindowPicker`: highlight the window under the pointer, using `SCShareableContent`
+- [ ] Click to capture that window without its drop shadow
+- [ ] Esc cancels
+
+### Delayed capture (FR-10)
+- [ ] `DelayTimer` with 3, 5, and 10 second options
+- [ ] Countdown shown in the menu bar icon or a small HUD (excluded from capture)
+- [ ] The countdown can be cancelled
+- [ ] Delayed Capture ▸ submenu, which picks a delay and then a capture mode
+
+### Menu
+- [ ] Add Capture Region, Capture Window, and Delayed Capture ▸ to the menu (FR-2)
+
+### M2 check
+- [ ] Region and window captures have the correct size (captured size + 2 px) and a border
+- [ ] Works with multiple displays
+
+## M3 — Hotkeys and settings
+
+### Global hotkeys (FR-26, FR-27)
+- [ ] `HotkeyManager` using Carbon `RegisterEventHotKey`
+- [ ] Register the default hotkeys: ⌃⌥⌘3 / 4 / 5 / 6
+- [ ] Show the current hotkey next to each menu item (FR-3)
+- [ ] Key recorder control to change hotkeys
+- [ ] Detect conflicts and tell the user about them
+
+### Settings
+- [ ] `SettingsStore` backed by `UserDefaults`, with defaults from SPEC
+- [ ] SwiftUI Settings window with tabs: General, Capture, Border, Output, GIF, Hotkeys
+- [ ] Border: enabled, width (1–10 px), color
+- [ ] Output: action (Clipboard / File / Both) (FR-24), save folder picker, filename pattern
+- [ ] General: sounds on/off, confirmation HUD on/off (FR-25)
+- [ ] Capture: default delay
+- [ ] Add Settings… to the menu
+- [ ] Unit tests for `SettingsStore` defaults and persistence
+
+### M3 check
+- [ ] Hotkeys work while another app is focused
+- [ ] Changes in Settings take effect without restarting the app
+
+## M4 — GIF recording
+
+- [ ] `GIFRecorder`: capture frames of the selected region with `SCStream` (FR-13)
+- [ ] Reuse `RegionSelectionOverlay` to pick the region
+- [ ] `RecordingHUD`: menu bar indicator plus a floating Stop button, excluded from capture (FR-14)
+- [ ] Stop with the GIF hotkey, Esc, or the Stop button
+- [ ] Frame rate setting (default 10 fps, max 30) (FR-15)
+- [ ] Maximum duration with auto-stop (default 30 s) (FR-16)
+- [ ] Downscale so the longest side is at most N px (default 1280) (FR-17)
+- [ ] Apply `BorderRenderer` to every frame (FR-19)
+- [ ] `GIFEncoder` using ImageIO defaults, looping forever (FR-18, FR-19a)
+- [ ] Output: save the `.gif` and put it on the clipboard as a file URL plus GIF data (FR-21, FR-22)
+- [ ] Add the GIF settings to the Settings window
+- [ ] Add Record GIF to the menu
+- [ ] Unit tests for `GIFEncoder`: frame count, loop flag, frame size
+
+### M4 check
+- [ ] A 5 s recording at 10 fps produces a looping GIF of about 50 bordered frames
+- [ ] The GIF pastes correctly into Slack and Notes
+
+## M5 — Polish and distribution
+
+- [ ] Launch at login with `SMAppService` (FR-4)
+- [ ] Confirmation HUD after a capture (FR-25)
+- [ ] App icon and menu bar template icon
+- [ ] Check idle memory (< 50 MB) and idle CPU (~0%) (NFR-1)
+- [ ] Check the app bundle size (< 10 MB) (NFR-2)
+- [ ] Confirm the app makes no network calls (NFR-4)
+- [ ] Review error handling across all paths (NFR-5)
+- [ ] Run through every acceptance criterion in SPEC §8
+- [ ] Developer ID signing and notarization
+- [ ] Packaged release (`.dmg` or `.zip`)
+- [ ] Update README with install and usage instructions

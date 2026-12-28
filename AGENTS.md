@@ -48,3 +48,5 @@ the acceptance criteria in SPEC.md §8.
 
 - When behavior changes, update SPEC.md in the same change.
 - Keep commits small and scoped to one milestone item (SPEC.md §9).
+- Track progress in [TASKS.md](TASKS.md). Check off tasks as they are
+  completed, and add new tasks there when scope changes.
