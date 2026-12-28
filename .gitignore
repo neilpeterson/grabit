@@ -4,7 +4,8 @@
 .LSOverride
 ._*
 
-# Xcode
+# Xcode (project is generated from project.yml by XcodeGen)
+Grabit.xcodeproj/
 build/
 DerivedData/
 *.xcuserstate

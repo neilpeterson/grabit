@@ -5,51 +5,53 @@ references point to SPEC.md. Check off each task as it is completed.
 
 ## M0 — Environment setup
 
-- [ ] Install Xcode 15 or later (or decide to build with Swift Package Manager only)
-- [ ] Turn off Rosetta for the terminal so tools run natively on arm64
-- [ ] Confirm `xcodebuild -version` and `swift --version` work
+- [x] Install Xcode (installed: Xcode 27.3)
+- [x] Work around Rosetta: the Copilot app and runtime are Intel-only, so prefix build tools with `arch -arm64`
+- [x] Confirm `xcodebuild -version` and `swift --version` work
+- [x] Install XcodeGen (`brew install xcodegen`)
 
 ## M1 — Skeleton, full-screen capture, border, output
 
 ### Project skeleton
-- [ ] Create the Xcode project `Grabit` (bundle ID `com.neilpeterson.grabit`, macOS 14 target, universal build)
-- [ ] Create the `GrabitTests` unit test target
-- [ ] Create the folder layout from SPEC §7
-- [ ] Set `LSUIElement = YES` so there is no Dock icon (FR-1)
-- [ ] Configure entitlements: App Sandbox off (simpler for global hotkeys and file saving), hardened runtime on
+- [x] Create the Xcode project `Grabit` (bundle ID `com.neilpeterson.grabit`, macOS 14 target, universal build) via `project.yml`
+- [x] Create the `GrabitTests` unit test target
+- [x] Create the folder layout from SPEC §7
+- [x] Set `LSUIElement = YES` so there is no Dock icon (FR-1)
+- [x] Configure entitlements: App Sandbox off (simpler for global hotkeys and file saving), hardened runtime on (Release)
 
 ### Menu bar shell
-- [ ] `MenuBarController` with an `NSStatusItem` and icon
-- [ ] Menu items: Capture Full Screen, Quit (other items added in later milestones) (FR-2)
+- [x] `MenuBarController` with an `NSStatusItem` and icon
+- [x] Menu items: Capture Full Screen, Quit (other items added in later milestones) (FR-2)
 
 ### Permissions
-- [ ] `PermissionManager`: check Screen Recording access (`CGPreflightScreenCaptureAccess`)
-- [ ] Request access on first capture (`CGRequestScreenCaptureAccess`)
-- [ ] Alert explaining why access is needed, with a button that opens System Settings (FR-5)
-- [ ] Handle denied access without crashing or hanging (FR-6)
+- [x] `PermissionManager`: check Screen Recording access (`CGPreflightScreenCaptureAccess`)
+- [x] Request access on first capture (`CGRequestScreenCaptureAccess`)
+- [x] Alert explaining why access is needed, with a button that opens System Settings (FR-5)
+- [x] Handle denied access without crashing or hanging (FR-6)
 
 ### Full-screen capture
-- [ ] `ScreenCapturer`: capture the display under the mouse pointer with `SCScreenshotManager` (FR-9)
-- [ ] Capture at native pixel resolution (FR-11)
-- [ ] Exclude Grabit's own windows from the capture (FR-12)
-- [ ] `CaptureCoordinator` running the pipeline: trigger → capture → border → output
+- [x] `ScreenCapturer`: capture the display under the mouse pointer with `SCScreenshotManager` (FR-9)
+- [x] Capture at native pixel resolution (FR-11)
+- [x] Exclude Grabit's own windows from the capture (FR-12)
+- [x] `CaptureCoordinator` running the pipeline: trigger → capture → border → output
 
 ### Border
-- [ ] `BorderRenderer`: pure `CGImage → CGImage`, draws the border outside the image (FR-20)
-- [ ] Support border width and color parameters (defaults: 1 px, black)
-- [ ] Unit tests: output size grows by 2 × width, edge pixels are the border color, inner pixels are unchanged
+- [x] `BorderRenderer`: pure `CGImage → CGImage`, draws the border outside the image (FR-20)
+- [x] Support border width and color parameters (defaults: 1 px, black)
+- [x] Unit tests: output size grows by 2 × width, edge pixels are the border color, inner pixels are unchanged
 
 ### Output
-- [ ] `ClipboardWriter`: put the PNG on the pasteboard (FR-21)
-- [ ] `FileWriter`: save the PNG to `~/Pictures/Grabit`, creating the folder if needed (FR-22)
-- [ ] `FilenameFormatter`: `Grabit yyyy-MM-dd 'at' HH.mm.ss.png`, with a ` (n)` suffix on collisions (FR-23)
-- [ ] Unit tests for `FilenameFormatter`, including collisions
-- [ ] Hard-code the output action to Both for now (made configurable in M3)
-- [ ] Confirmation sound after a capture (FR-25)
-- [ ] Surface write errors to the user (NFR-5)
+- [x] `ClipboardWriter`: put the PNG on the pasteboard (FR-21)
+- [x] `FileWriter`: save the PNG to `~/Pictures/Grabit`, creating the folder if needed (FR-22)
+- [x] `FilenameFormatter`: `Grabit yyyy-MM-dd 'at' HH.mm.ss.png`, with a ` (n)` suffix on collisions (FR-23)
+- [x] Unit tests for `FilenameFormatter`, including collisions
+- [x] Hard-code the output action to Both for now (made configurable in M3)
+- [x] Confirmation sound after a capture (FR-25)
+- [x] Surface write errors to the user (NFR-5)
 
 ### M1 check
-- [ ] Full-screen capture produces a bordered PNG on the clipboard and on disk, on Retina and non-Retina displays
+- [x] Unit tests pass; Release build is universal (arm64 + x86_64); idle footprint 18 MB, 0% CPU
+- [ ] Manual: full-screen capture produces a bordered PNG on the clipboard and on disk, on Retina and non-Retina displays
 
 ## M2 — Region, window, and delayed capture
 

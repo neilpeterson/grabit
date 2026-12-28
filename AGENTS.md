@@ -33,12 +33,23 @@ non-goals unless the spec is updated first.
 
 ## Build and test
 
-Once the Xcode project exists:
+The Xcode project is generated from `project.yml` with
+[XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+`Grabit.xcodeproj` is not committed. Edit `project.yml`, never the generated
+project, and regenerate after adding, moving, or removing files.
+
+The agent shell on this machine runs under Rosetta (x86_64), so prefix every
+build tool with `arch -arm64`:
 
 ```sh
-xcodebuild -scheme Grabit -configuration Debug build
-xcodebuild -scheme Grabit test
+arch -arm64 xcodegen generate
+arch -arm64 xcodebuild -scheme Grabit -derivedDataPath build test
+arch -arm64 xcodebuild -scheme Grabit -configuration Release \
+  -destination 'generic/platform=macOS' -derivedDataPath build build   # universal
 ```
+
+Builds are ad-hoc signed (no Apple developer identity yet). Each rebuild
+changes the signature, so macOS may ask for Screen Recording permission again.
 
 Add focused unit tests for pure logic (border rendering, filename formatting,
 GIF encoding, settings). Capture and UI behavior is verified manually against

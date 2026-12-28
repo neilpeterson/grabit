@@ -28,6 +28,24 @@ See [SPEC.md](SPEC.md) for the full specification.
 | Capture Full Screen | ⌃⌥⌘3 |
 | Record GIF (start/stop) | ⌃⌥⌘6 |
 
+## Building
+
+```sh
+brew install xcodegen
+xcodegen generate          # creates Grabit.xcodeproj from project.yml
+xcodebuild -scheme Grabit -derivedDataPath build test
+xcodebuild -scheme Grabit -configuration Release \
+  -destination 'generic/platform=macOS' -derivedDataPath build build
+open build/Build/Products/Release/Grabit.app
+```
+
+Or open `Grabit.xcodeproj` in Xcode after running `xcodegen generate`.
+
+On first capture, macOS asks for Screen Recording permission. Turn on Grabit
+in System Settings → Privacy & Security → Screen & System Audio Recording,
+then quit and reopen Grabit.
+
 ## Status
 
-Early development. No build is available yet.
+Milestone M1 is done: the menu bar app can capture the full screen. See
+[TASKS.md](TASKS.md) for progress.
