@@ -41,6 +41,7 @@ and simplicity matter more than breadth.
 | Minimum OS | macOS 14 Sonoma |
 | Architectures | Apple silicon and Intel (universal) |
 | Distribution | Unsigned local builds at first. Signing and notarization come later |
+| App name / bundle ID | Grabit / `com.neilpeterson.grabit` |
 
 ## 5. Functional requirements
 
@@ -68,8 +69,8 @@ and simplicity matter more than breadth.
   pixel dimensions. Esc cancels. Releasing the mouse captures the region.
   Selections cannot span displays in v1.
 - FR-8 **Window**: Moving the pointer highlights the window under the cursor.
-  Clicking captures that window, including its shadow by default (this is
-  configurable). Esc cancels.
+  Clicking captures that window without its drop shadow, so the border
+  (FR-20) sits directly on the window edge. Esc cancels.
 - FR-9 **Full screen**: Captures the display that contains the mouse pointer.
 - FR-10 **Delayed capture**: Waits N seconds (3, 5, or 10; the default is
   configurable) before starting the chosen mode. A countdown shows in the
@@ -91,6 +92,8 @@ and simplicity matter more than breadth.
   is at most N px (default 1280).
 - FR-18: The GIF loops forever.
 - FR-19: The 1 px border (FR-20) is applied to every frame.
+- FR-19a: GIF encoding uses ImageIO defaults. There are no palette, dithering,
+  or quality controls in v1.
 
 ### 5.5 Post-processing
 
@@ -103,7 +106,7 @@ and simplicity matter more than breadth.
 ### 5.6 Output
 
 - FR-21 **Clipboard**: The resulting PNG image is placed on the pasteboard.
-  GIFs are put on the pasteboard as a file URL plus GIF data.
+  GIFs are put on the pasteboard by default, as a file URL plus GIF data.
 - FR-22 **Save to file**: Images are saved as PNG and recordings as GIF to a
   configurable folder (default `~/Pictures/Grabit`). The folder is created if
   it doesn't exist.
@@ -134,7 +137,7 @@ and simplicity matter more than breadth.
 A single SwiftUI Settings window, persisted with `UserDefaults`:
 
 - General: launch at login, sounds, confirmation HUD.
-- Capture: include window shadow, default delay.
+- Capture: default delay.
 - Border: enabled, width, color.
 - Output: action (Clipboard / File / Both), save folder, filename pattern.
 - GIF: fps, max duration, max dimension.
@@ -186,11 +189,10 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
 4. M4: GIF recording.
 5. M5: Polish, launch at login, signing and notarization.
 
-## 10. Open questions
+## 10. Decisions
 
-- App name and bundle ID (proposed: `Grabit`, `com.neilpeterson.grabit`).
-- Should the border also apply to window captures that include the shadow, or
-  only when the shadow is disabled?
-- Is a GIF size or quality trade-off (dithering, palette) needed in v1?
-- Should GIFs also copy to the clipboard by default, given limited paste
-  support in some apps?
+- The app is named Grabit, with bundle ID `com.neilpeterson.grabit`.
+- Window captures never include the drop shadow, and there is no setting for it.
+- GIFs have no size or quality controls in v1 (no palette or dithering options).
+- GIFs are copied to the clipboard by default, following the output action
+  (FR-24).
