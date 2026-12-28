@@ -123,19 +123,21 @@ references point to SPEC.md. Check off each task as it is completed.
 - [x] Unit tests for `GIFEncoder`: frame count, loop flag, frame size
 
 ### M4 check
-- [ ] A 5 s recording at 10 fps produces a looping GIF of about 50 bordered frames
+- [x] GIF recording confirmed by user; synthetic 5 s test at 10 fps verifies 50 bordered frames and looping
 - [ ] The GIF pastes correctly into Slack and Notes
 
 ## M5 — Polish and distribution
 
-- [ ] Launch at login with `SMAppService` (FR-4)
+- [x] Launch at login with `SMAppService` (FR-4)
+- [ ] Verify opt-in launch after a real logout/login from Applications
 - [x] Confirmation HUD after a capture (FR-25, implemented in M3)
 - [x] High-contrast orange app icon and menu bar template icon
-- [ ] Check idle memory (< 50 MB) and idle CPU (~0%) (NFR-1)
-- [ ] Check the app bundle size (< 10 MB) (NFR-2)
-- [ ] Confirm the app makes no network calls (NFR-4)
-- [ ] Review error handling across all paths (NFR-5)
+- [x] Check idle memory and CPU (NFR-1): Release footprint 14 MB, 0.0% CPU
+- [x] Check app bundle size (NFR-2): 2.0 MB universal Release
+- [x] Review network use (NFR-4): no networking code or open Internet sockets observed at idle
+- [x] Review error handling (NFR-5), including partial output and login item failures
 - [ ] Run through every acceptance criterion in SPEC §8
-- [ ] Developer ID signing and notarization
-- [ ] Packaged release (`.dmg` or `.zip`)
-- [ ] Update README with install and usage instructions
+- [x] Configure optional persistent Release signing and packaging script
+- [ ] Developer ID signing and notarization (requires certificate and Keychain profile)
+- [x] Packaged local universal ZIP (`build/Grabit-local.zip`)
+- [x] Update README with install and usage instructions

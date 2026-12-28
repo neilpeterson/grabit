@@ -11,6 +11,12 @@ enum PermissionManager {
     }
 
     static func openSettings() {
-        NSWorkspace.shared.open(settingsURL)
+        guard NSWorkspace.shared.open(settingsURL) else {
+            let alert = NSAlert()
+            alert.messageText = "Could not open System Settings"
+            alert.informativeText = "Open Privacy & Security → Screen & System Audio Recording to enable Grabit."
+            alert.runModal()
+            return
+        }
     }
 }

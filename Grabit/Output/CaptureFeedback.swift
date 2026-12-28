@@ -53,6 +53,6 @@ enum CaptureFeedback {
     /// Confirmation sound after a capture (FR-25).
     static func playSound() {
         sound?.stop()
-        sound?.play()
+        if sound?.play() != true { NSSound.beep() }
     }
 }

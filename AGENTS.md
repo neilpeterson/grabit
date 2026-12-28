@@ -48,8 +48,10 @@ arch -arm64 xcodebuild -scheme Grabit -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath build build   # universal
 ```
 
-Builds are ad-hoc signed (no Apple developer identity yet). Each rebuild
-changes the signature, so macOS may ask for Screen Recording permission again.
+Use `arch -arm64 /bin/bash scripts/package.sh` for a local universal ZIP.
+Release reads optional, ignored `Signing.local.xcconfig`; see README.md.
+Without a signing identity, ad-hoc rebuilds may prompt again for Screen
+Recording access. Never submit to Apple without explicit authorization.
 
 Add focused unit tests for pure logic (border rendering, filename formatting,
 GIF encoding, settings). Capture and UI behavior is verified manually against

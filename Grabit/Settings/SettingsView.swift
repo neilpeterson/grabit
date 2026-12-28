@@ -1,12 +1,27 @@
 import SwiftUI
+import ServiceManagement
 
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var hotkeys: HotkeyManager
+    @State private var loginStatus = SMAppService.mainApp.status
+    @State private var loginError: String?
 
     var body: some View {
         TabView {
             Form {
+                Toggle("Launch Grabit at login", isOn: Binding(
+                    get: { loginStatus == .enabled || loginStatus == .requiresApproval },
+                    set: setLaunchAtLogin
+                ))
+                if loginStatus == .requiresApproval {
+                    Button("Approve Grabit in Login Items…") {
+                        SMAppService.openSystemSettingsLoginItems()
+                    }
+                }
+                if let loginError {
+                    Text(loginError).foregroundStyle(.red)
+                }
                 Toggle("Play a sound after capture", isOn: $store.value.sound)
                 Toggle("Show a brief confirmation", isOn: $store.value.confirmation)
             }
@@ -52,9 +67,27 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 540, height: 370)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            loginStatus = SMAppService.mainApp.status
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
             hotkeys.cancelRecording()
         }
+    }
+
+    private func setLaunchAtLogin(_ enabled: Bool) {
+        let service = SMAppService.mainApp
+        do {
+            if enabled {
+                try service.register()
+            } else {
+                try service.unregister()
+            }
+            loginError = nil
+        } catch {
+            loginError = "Could not change launch at login: \(error.localizedDescription)"
+        }
+        loginStatus = service.status
     }
 
     private var borderColor: Binding<Color> {

@@ -1,0 +1,2 @@
+// Optional machine-local CODE_SIGN_IDENTITY and DEVELOPMENT_TEAM for Release.
+#include? "Signing.local.xcconfig"

@@ -98,7 +98,11 @@ final class CaptureCoordinator {
         let writer = FileWriter(directory: directory, formatter: FilenameFormatter(pattern: pattern))
         let url = try writer.write(data, fileExtension: "gif")
         if options.output != .file {
-            try ClipboardWriter.writeGIF(data, url: url, to: pasteboard)
+            do {
+                try ClipboardWriter.writeGIF(data, url: url, to: pasteboard)
+            } catch {
+                throw GrabitError.partialOutput("The GIF is available at \(url.path).", error)
+            }
         }
         if options.sound { CaptureFeedback.playSound() }
         if options.confirmation { CaptureFeedback.show(options.output, isGIF: true) }
@@ -113,7 +117,11 @@ final class CaptureCoordinator {
         if options.output != .file { try ClipboardWriter.writePNG(png, to: pasteboard) }
         if options.output != .clipboard {
             let writer = FileWriter(directory: options.directory, formatter: FilenameFormatter(pattern: options.pattern))
-            _ = try writer.writePNG(png)
+            do {
+                _ = try writer.writePNG(png)
+            } catch where options.output == .both {
+                throw GrabitError.partialOutput("The screenshot is on the clipboard.", error)
+            }
         }
         if options.sound { CaptureFeedback.playSound() }
         if options.confirmation { CaptureFeedback.show(options.output) }
@@ -123,7 +131,11 @@ final class CaptureCoordinator {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Capture failed"
+        if case GrabitError.partialOutput = error {
+            alert.messageText = "Capture partially completed"
+        } else {
+            alert.messageText = "Capture failed"
+        }
         alert.informativeText = error.localizedDescription
         alert.runModal()
     }

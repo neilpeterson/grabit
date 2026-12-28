@@ -6,6 +6,7 @@
 
 # Xcode (project is generated from project.yml by XcodeGen)
 Grabit.xcodeproj/
+Signing.local.xcconfig
 build/
 DerivedData/
 *.xcuserstate

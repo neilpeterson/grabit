@@ -10,6 +10,7 @@ enum GrabitError: LocalizedError {
     case invalidFilename
     case clipboardWriteFailed
     case fileWriteFailed(URL, Error)
+    case partialOutput(String, Error)
 
     var errorDescription: String? {
         switch self {
@@ -31,6 +32,8 @@ enum GrabitError: LocalizedError {
             return "Grabit couldn't copy the capture to the clipboard."
         case .fileWriteFailed(let url, let error):
             return "Grabit couldn't save the capture to \(url.path): \(error.localizedDescription)"
+        case .partialOutput(let success, let error):
+            return "\(success) \(error.localizedDescription)"
         }
     }
 }

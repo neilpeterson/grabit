@@ -72,6 +72,15 @@ final class SettingsStoreTests: XCTestCase {
         try coordinator.deliver(image, pasteboard: board)
         let second = try Data(contentsOf: directory.appendingPathComponent("Sample (1).png"))
         XCTAssertEqual(board.data(forType: .png), second)
+
+        store.value.pattern = "../outside"
+        XCTAssertThrowsError(try coordinator.deliver(image, pasteboard: board)) { error in
+            guard case GrabitError.partialOutput(_, let cause) = error,
+                  case GrabitError.invalidFilename = cause else {
+                return XCTFail("Expected a clipboard success and a filename error: \(error)")
+            }
+        }
+        XCTAssertNotNil(board.data(forType: .png))
     }
 
     func testConflictsLeaveRegisteredShortcutIntact() throws {

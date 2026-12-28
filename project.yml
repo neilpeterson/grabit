@@ -17,6 +17,8 @@ targets:
   Grabit:
     type: application
     platform: macOS
+    configFiles:
+      Release: Signing.xcconfig
     sources:
       - path: Grabit
     settings:

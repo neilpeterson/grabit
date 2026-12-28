@@ -40,7 +40,7 @@ and simplicity matter more than breadth.
 | Hotkeys | Carbon `RegisterEventHotKey` (or a small wrapper); no third-party dependency unless agreed |
 | Minimum OS | macOS 14 Sonoma |
 | Architectures | Apple silicon and Intel (universal) |
-| Distribution | Unsigned local builds at first. Signing and notarization come later |
+| Distribution | Universal ZIP. Ad-hoc locally by default; Developer ID and notarization for public distribution |
 | App name / bundle ID | Grabit / `com.neilpeterson.grabit` |
 | Debug build | Grabit Debug / `com.neilpeterson.grabit.debug` (separate Screen Recording permission) |
 
@@ -53,7 +53,8 @@ and simplicity matter more than breadth.
   Capture Full Screen, Record GIF, Delayed Capture ▸ (3s / 5s / 10s),
   Settings…, and Quit.
 - FR-3: Each menu item shows its current global hotkey.
-- FR-4: Optional launch at login, using `SMAppService`.
+- FR-4: Launch at login is opt-in. Read registration from `SMAppService.mainApp`
+  rather than storing a second preference. Link to Login Items when approval is required.
 
 ### 5.2 Permissions
 
@@ -141,7 +142,8 @@ and simplicity matter more than breadth.
 
 ### 5.8 Settings
 
-A single SwiftUI Settings window, persisted with `UserDefaults`:
+A single SwiftUI Settings window, persisted with `UserDefaults` except for
+the macOS-managed login item:
 
 - General: launch at login, sounds, confirmation HUD.
 - Capture: default delay.
@@ -156,7 +158,7 @@ A single SwiftUI Settings window, persisted with `UserDefaults`:
 - NFR-2: The app bundle is under 10 MB.
 - NFR-3: Works correctly with multiple displays and mixed scale factors.
 - NFR-4: No network access.
-- NFR-5: All errors are surfaced to the user. Nothing fails silently.
+- NFR-5: Surface errors, including which output succeeded if the other failed.
 
 ## 7. Architecture (proposed)
 
