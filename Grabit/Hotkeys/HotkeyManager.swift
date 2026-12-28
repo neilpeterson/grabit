@@ -4,16 +4,16 @@ import Carbon.HIToolbox
 enum HotkeyAction: UInt32, CaseIterable, Codable {
     case region = 1, window, fullScreen, gif
 
-    var mode: CaptureMode? {
+    var mode: CaptureMode {
         switch self {
         case .region: .region
         case .window: .window
         case .fullScreen: .fullScreen
-        case .gif: nil
+        case .gif: .gif
         }
     }
 
-    var title: String { mode?.rawValue ?? "Record GIF" }
+    var title: String { mode.rawValue }
 
     var defaultShortcut: Shortcut {
         let key: (Int, String) = switch self {
@@ -66,6 +66,19 @@ final class HotkeyManager: ObservableObject {
     @Published private(set) var recording: HotkeyAction?
     @Published private(set) var errors: [HotkeyAction: String] = [:]
     var onCapture: ((CaptureMode) -> Void)?
+    private var escape: EventHotKeyRef?
+
+    func releaseEscape() {
+        if let escape { UnregisterEventHotKey(escape) }
+        escape = nil
+    }
+
+    func registerEscape() throws {
+        let id = EventHotKeyID(signature: 0x47524254, id: HotkeyAction.gif.rawValue)
+        let status = RegisterEventHotKey(UInt32(kVK_Escape), 0, id, GetApplicationEventTarget(),
+                                         UInt32(kEventHotKeyExclusive), &escape)
+        if status != noErr { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+    }
 
     init(settings: SettingsStore) {
         self.settings = settings
@@ -90,7 +103,7 @@ final class HotkeyManager: ObservableObject {
             NSAlert(error: NSError(domain: NSOSStatusErrorDomain, code: Int(status))).runModal()
             return
         }
-        for action in HotkeyAction.allCases where action.mode != nil {
+        for action in HotkeyAction.allCases {
             assign(settings.value.shortcut(for: action), to: action)
         }
         if !errors.isEmpty {
@@ -103,6 +116,7 @@ final class HotkeyManager: ObservableObject {
 
     func stop() {
         cancelRecording()
+        releaseEscape()
         for registration in registrations.values { UnregisterEventHotKey(registration) }
         registrations.removeAll()
         if let handler { RemoveEventHandler(handler) }
@@ -112,8 +126,8 @@ final class HotkeyManager: ObservableObject {
     private func pressed(_ action: HotkeyAction) {
         if let recording {
             assign(settings.value.shortcut(for: action), to: recording)
-        } else if let mode = action.mode {
-            onCapture?(mode)
+        } else {
+            onCapture?(action.mode)
         }
     }
 
@@ -168,11 +182,7 @@ final class HotkeyManager: ObservableObject {
             return
         }
         if let old = registrations[action] { UnregisterEventHotKey(old) }
-        if action == .gif {
-            UnregisterEventHotKey(ref)
-        } else {
-            registrations[action] = ref
-        }
+        registrations[action] = ref
         errors[action] = nil
         if settings.value.shortcut(for: action) != shortcut { settings.value.shortcuts[action] = shortcut }
     }

@@ -3,6 +3,22 @@ import ScreenCaptureKit
 
 @MainActor
 struct ScreenCapturer {
+    func displayFilter(for screen: NSScreen, excluding panelID: CGWindowID? = nil) async throws -> SCContentFilter {
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
+              let display = content.displays.first(where: { $0.displayID == id }) else {
+            throw GrabitError.noDisplayFound
+        }
+        let ownApps = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
+        if ownApps.isEmpty, let panelID {
+            guard let panel = content.windows.first(where: { $0.windowID == panelID }) else {
+                throw GrabitError.imageProcessingFailed("couldn't exclude the recording controls")
+            }
+            return SCContentFilter(display: display, excludingWindows: [panel])
+        }
+        return SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
+    }
+
     func capture(_ mode: CaptureMode) async throws -> CGImage {
         let filter: SCContentFilter
         let config = SCStreamConfiguration()
@@ -31,13 +47,7 @@ struct ScreenCapturer {
                 screen = current
                 region = nil
             }
-            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
-                  let display = content.displays.first(where: { $0.displayID == id }) else {
-                throw GrabitError.noDisplayFound
-            }
-            let ownApps = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
-            filter = SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
+            filter = try await displayFilter(for: screen)
             if let region { config.sourceRect = region }
             size = region?.size ?? filter.contentRect.size
         }

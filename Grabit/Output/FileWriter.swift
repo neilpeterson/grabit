@@ -4,8 +4,11 @@ struct FileWriter {
     let directory: URL
     var formatter = FilenameFormatter()
 
-    /// Saves PNG data to the save folder, creating it if needed (FR-22, FR-23).
     func writePNG(_ data: Data, date: Date = Date()) throws -> URL {
+        try write(data, fileExtension: "png", date: date)
+    }
+
+    func write(_ data: Data, fileExtension: String, date: Date = Date()) throws -> URL {
         guard FilenameFormatter.isValid(formatter.pattern) else { throw GrabitError.invalidFilename }
         let fileManager = FileManager.default
         do {
@@ -14,7 +17,7 @@ struct FileWriter {
             throw GrabitError.fileWriteFailed(directory, error)
         }
 
-        let name = formatter.filename(for: date, fileExtension: "png") { candidate in
+        let name = formatter.filename(for: date, fileExtension: fileExtension) { candidate in
             fileManager.fileExists(atPath: directory.appendingPathComponent(candidate).path)
         }
         let url = directory.appendingPathComponent(name)

@@ -25,6 +25,24 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             button.image = image
         }
         statusItem.menu = makeMenu()
+        coordinator.recordingChanged = { [weak self] state in
+            guard let self else { return }
+            statusItem.menu?.cancelTracking()
+            switch state {
+            case .recording:
+                statusItem.button?.title = " ● GIF"
+                let menu = NSMenu()
+                let shortcut = hotkeys.isActive(.gif) ? "    " + settings.value.shortcut(for: .gif).display : ""
+                menu.addItem(withTitle: "Stop Recording" + shortcut, action: #selector(stopRecording), keyEquivalent: "").target = self
+                statusItem.menu = menu
+            case .encoding:
+                statusItem.button?.title = " Saving GIF…"
+                statusItem.menu = NSMenu()
+            case .idle:
+                statusItem.button?.title = needsAccess ? " !" : ""
+                statusItem.menu = makeMenu()
+            }
+        }
         coordinator.accessNeeded = { [weak self] needed in
             guard let self, needsAccess != needed else { return }
             needsAccess = needed
@@ -76,8 +94,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func captureMenu(delay: Int) -> NSMenu {
         let menu = NSMenu()
         for action in HotkeyAction.allCases {
-            guard let mode = action.mode else { continue }
-            let item = menu.addItem(withTitle: mode.rawValue, action: #selector(capture(_:)), keyEquivalent: "")
+            let item = menu.addItem(withTitle: action.title, action: #selector(capture(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = action
             item.tag = delay
@@ -86,8 +103,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func capture(_ sender: NSMenuItem) {
-        guard let action = sender.representedObject as? HotkeyAction, let mode = action.mode else { return }
-        coordinator.capture(mode, delay: sender.tag == 0 ? nil : sender.tag)
+        guard let action = sender.representedObject as? HotkeyAction else { return }
+        coordinator.capture(action.mode, delay: sender.tag == 0 ? nil : sender.tag)
+    }
+
+    @objc private func stopRecording() {
+        coordinator.capture(.gif)
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {

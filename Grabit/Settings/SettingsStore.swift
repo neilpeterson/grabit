@@ -6,6 +6,20 @@ enum OutputAction: String, CaseIterable, Codable {
     case both = "Both"
 }
 
+struct GIFSettings: Codable, Equatable {
+    var fps = 10
+    var duration = 30
+    var limitSize = true
+    var maxDimension = 1280
+
+    func frameSize(width: Int, height: Int, border: Int) -> CGSize {
+        let available = maxDimension - 2 * border
+        let scale = limitSize ? min(1, CGFloat(available) / CGFloat(max(width, height))) : 1
+        return CGSize(width: max(1, (CGFloat(width) * scale).rounded()),
+                      height: max(1, (CGFloat(height) * scale).rounded()))
+    }
+}
+
 struct CaptureSettings: Codable, Equatable {
     static let delays = [3, 5, 10]
     var delay = 0
@@ -19,6 +33,14 @@ struct CaptureSettings: Codable, Equatable {
         .appendingPathComponent("Grabit", isDirectory: true)
     var pattern = FilenameFormatter.defaultPattern
     var shortcuts: [HotkeyAction: Shortcut] = [:]
+    // Optional storage keeps existing M3 preferences decodable.
+    private var recording: GIFSettings?
+    var gif: GIFSettings {
+        get { recording ?? GIFSettings() }
+        set { recording = newValue }
+    }
+
+    var borderWidth: Int { border ? width : 0 }
 
     struct RGB: Codable, Equatable {
         var red: CGFloat = 0

@@ -5,6 +5,8 @@ enum GrabitError: LocalizedError {
     case noWindowFound
     case imageProcessingFailed(String)
     case encodingFailed
+    case gifEncodingFailed
+    case noFrames
     case invalidFilename
     case clipboardWriteFailed
     case fileWriteFailed(URL, Error)
@@ -19,6 +21,10 @@ enum GrabitError: LocalizedError {
             return "Grabit couldn't process the capture: \(detail)"
         case .encodingFailed:
             return "Grabit couldn't encode the capture as PNG."
+        case .gifEncodingFailed:
+            return "Grabit couldn't encode the GIF. Try a smaller region or a shorter recording."
+        case .noFrames:
+            return "Recording ended before a frame arrived. Try recording for longer."
         case .invalidFilename:
             return "Choose a filename in Settings → Output with up to 180 bytes, no leading dot, slash, colon or control characters."
         case .clipboardWriteFailed:

@@ -7,7 +7,8 @@ A lightweight, native macOS menu bar screen capture tool inspired by Snagit.
 - Capture a region, a window, or the full screen
 - Delayed capture (3, 5, or 10 seconds)
 - Configurable border (1 px black by default)
-- Copy to the clipboard and/or save as PNG
+- Record a region as a looping GIF
+- Copy to the clipboard and/or save as PNG or GIF
 - Customizable global hotkeys
 
 See [SPEC.md](SPEC.md) for the full specification.
@@ -25,7 +26,7 @@ See [SPEC.md](SPEC.md) for the full specification.
 | Capture Region | ⌃⌥⌘4 |
 | Capture Window | ⌃⌥⌘5 |
 | Capture Full Screen | ⌃⌥⌘3 |
-| Record GIF (planned for M4, not active yet) | ⌃⌥⌘6 |
+| Record GIF (start/stop) | ⌃⌥⌘6 |
 
 ## Building
 
@@ -72,6 +73,16 @@ Click the camera during the countdown to select **Cancel Delayed Capture**.
 By default, Grabit adds a 1 px black border, copies the image to the clipboard,
 and saves a PNG in `~/Pictures/Grabit`.
 
+## Recording a GIF
+
+Choose **Record GIF** or press **⌃⌥⌘6**, then drag to select a region.
+Esc cancels the selection. Once recording starts, press Esc or the shortcut
+again, or click **Stop Recording**. Grabit records the cursor but not audio.
+
+The looping GIF uses your border, output folder, and filename settings.
+Clipboard output includes GIF data and a file URL. In Clipboard-only mode,
+the URL points to a temporary file, not your screenshots folder.
+
 ## Settings
 
 Click the camera → **Settings…**. Changes apply immediately and persist across launches.
@@ -82,6 +93,8 @@ Click the camera → **Settings…**. Changes apply immediately and persist acro
 - **Border** lets you disable the border or change its color and width (1–10 px).
 - **Output** chooses Clipboard, File, or Both, the folder, and the filename.
   For example, `Demo {date} at {time}` becomes `Demo 2026-12-28 at 10.51.32.png`.
+- **GIF** controls frame rate (10 fps), automatic stop (30 seconds), and the
+  optional longest-side limit (1280 px including the border).
 - **Hotkeys** lets you click a shortcut and press a letter or number with Control,
   Option, or Command. Shift is optional. Esc cancels; Reset restores the default.
 

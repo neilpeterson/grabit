@@ -90,10 +90,10 @@ and simplicity matter more than breadth.
   (excluded from capture) are visible. Pressing the GIF hotkey again or Esc
   stops recording.
 - FR-15: Frame rate is configurable (default 10 fps, maximum 30).
-- FR-16: The maximum recording length is configurable (default 30 s). When it
+- FR-16: The maximum recording length is configurable (1–300 s, default 30 s). When it
   is reached, recording stops automatically.
 - FR-17: Optional cap on output size: frames are downscaled so the longest side
-  is at most N px (default 1280).
+  is at most N px including the border (default 1280). Smaller frames are not enlarged.
 - FR-18: The GIF loops forever.
 - FR-19: The 1 px border (FR-20) is applied to every frame.
 - FR-19a: GIF encoding uses ImageIO defaults. There are no palette, dithering,
@@ -111,6 +111,7 @@ and simplicity matter more than breadth.
 
 - FR-21 **Clipboard**: The resulting PNG image is placed on the pasteboard.
   GIFs are put on the pasteboard by default, as a file URL plus GIF data.
+  Clipboard-only mode uses a temporary file for the URL.
 - FR-22 **Save to file**: Images are saved as PNG and recordings as GIF to a
   configurable folder (default `~/Pictures/Grabit`). The folder is created if
   it doesn't exist.
@@ -136,7 +137,7 @@ and simplicity matter more than breadth.
 
 - FR-27 Record a letter or number with Control, Option or Command and optional
   Shift. Esc cancels. Report conflicts and keep the previous shortcut.
-  The GIF shortcut can be configured in M3 but is only active from M4.
+  The GIF shortcut toggles recording after region selection.
 
 ### 5.8 Settings
 
@@ -199,6 +200,7 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
 
 - The app is named Grabit, with bundle ID `com.neilpeterson.grabit`.
 - Window captures never include the drop shadow, and there is no setting for it.
-- GIFs have no size or quality controls in v1 (no palette or dithering options).
+- GIFs use ImageIO's default palette and dithering; only dimensions, frame
+  rate and duration are configurable.
 - GIFs are copied to the clipboard by default, following the output action
   (FR-24).

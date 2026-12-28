@@ -107,21 +107,20 @@ references point to SPEC.md. Check off each task as it is completed.
 
 ## M4 — GIF recording
 
-- [ ] Activate the configured GIF start/stop shortcut (default ⌃⌥⌘6)
-
-- [ ] `GIFRecorder`: capture frames of the selected region with `SCStream` (FR-13)
-- [ ] Reuse `SelectionOverlay` to pick the region
-- [ ] `RecordingHUD`: menu bar indicator plus a floating Stop button, excluded from capture (FR-14)
-- [ ] Stop with the GIF hotkey, Esc, or the Stop button
-- [ ] Frame rate setting (default 10 fps, max 30) (FR-15)
-- [ ] Maximum duration with auto-stop (default 30 s) (FR-16)
-- [ ] Downscale so the longest side is at most N px (default 1280) (FR-17)
-- [ ] Apply `BorderRenderer` to every frame (FR-19)
-- [ ] `GIFEncoder` using ImageIO defaults, looping forever (FR-18, FR-19a)
-- [ ] Output: save the `.gif` and put it on the clipboard as a file URL plus GIF data (FR-21, FR-22)
-- [ ] Add the GIF settings to the Settings window
-- [ ] Add Record GIF to the menu
-- [ ] Unit tests for `GIFEncoder`: frame count, loop flag, frame size
+- [x] Activate the configured GIF start/stop shortcut (default ⌃⌥⌘6)
+- [x] `GIFRecorder`: capture frames of the selected region with `SCStream` (FR-13)
+- [x] Reuse `SelectionOverlay` to pick the region
+- [x] `RecordingHUD`: menu bar indicator plus a floating Stop button, excluded from capture (FR-14)
+- [x] Stop with the GIF hotkey, Esc, or the Stop button
+- [x] Frame rate setting (default 10 fps, max 30) (FR-15)
+- [x] Maximum duration with auto-stop (default 30 s) (FR-16)
+- [x] Downscale so the longest side is at most N px (default 1280) (FR-17)
+- [x] Apply `BorderRenderer` to every frame (FR-19)
+- [x] `GIFEncoder` using ImageIO defaults, looping forever (FR-18, FR-19a)
+- [x] Output: save the `.gif` and put it on the clipboard as a file URL plus GIF data (FR-21, FR-22)
+- [x] Add the GIF settings to the Settings window
+- [x] Add Record GIF to the menu
+- [x] Unit tests for `GIFEncoder`: frame count, loop flag, frame size
 
 ### M4 check
 - [ ] A 5 s recording at 10 fps produces a looping GIF of about 50 bordered frames
@@ -131,7 +130,7 @@ references point to SPEC.md. Check off each task as it is completed.
 
 - [ ] Launch at login with `SMAppService` (FR-4)
 - [x] Confirmation HUD after a capture (FR-25, implemented in M3)
-- [ ] App icon and menu bar template icon
+- [x] High-contrast orange app icon and menu bar template icon
 - [ ] Check idle memory (< 50 MB) and idle CPU (~0%) (NFR-1)
 - [ ] Check the app bundle size (< 10 MB) (NFR-2)
 - [ ] Confirm the app makes no network calls (NFR-4)

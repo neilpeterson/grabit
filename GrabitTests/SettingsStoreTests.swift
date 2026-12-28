@@ -29,6 +29,12 @@ final class SettingsStoreTests: XCTestCase {
         store.value.confirmation = false
         store.value.shortcuts[.window] = Shortcut(code: UInt32(kVK_ANSI_W), modifiers: UInt32(controlKey), key: "w")
         XCTAssertEqual(SettingsStore(defaults: defaults).value, store.value)
+        let upgraded = SettingsStore(defaults: defaults)
+        XCTAssertEqual(upgraded.value.gif, GIFSettings())
+        upgraded.value.gif.fps = 15
+        upgraded.value.gif.duration = 8
+        upgraded.value.gif.limitSize = false
+        XCTAssertEqual(SettingsStore(defaults: defaults).value, upgraded.value)
     }
 
     func testChangingOutputAndBorderAffectsNextImageWithoutRestart() throws {

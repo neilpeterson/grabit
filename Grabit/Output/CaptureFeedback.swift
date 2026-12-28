@@ -12,12 +12,12 @@ enum CaptureFeedback {
         panel = nil
     }
 
-    static func show(_ output: OutputAction) {
+    static func show(_ output: OutputAction, isGIF: Bool = false) {
         dismiss()
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) else { return }
         let text: String = switch output {
         case .both: "Copied and saved"
-        case .file: "Screenshot saved"
+        case .file: isGIF ? "GIF saved" : "Screenshot saved"
         case .clipboard: "Copied to clipboard"
         }
         let frame = NSRect(x: screen.visibleFrame.midX - 100, y: screen.visibleFrame.minY + 48,

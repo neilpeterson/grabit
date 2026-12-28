@@ -35,9 +35,17 @@ struct SettingsView: View {
             output
                 .tabItem { Label("Output", systemImage: "folder") }
 
-            ContentUnavailableView("GIF recording", systemImage: "record.circle",
-                                   description: Text("Recording and GIF settings are planned for M4."))
-                .tabItem { Label("GIF", systemImage: "film") }
+            Form {
+                Stepper("Frame rate: \(store.value.gif.fps) fps", value: $store.value.gif.fps, in: 1...30)
+                Stepper("Stop after \(store.value.gif.duration) seconds", value: $store.value.gif.duration, in: 1...300)
+                Toggle("Limit longest side", isOn: $store.value.gif.limitSize)
+                Stepper("Maximum: \(store.value.gif.maxDimension) px", value: $store.value.gif.maxDimension,
+                        in: 160...3840, step: 80)
+                    .disabled(!store.value.gif.limitSize)
+                Text("The size limit includes the border. Larger frames and higher frame rates use more disk space.")
+                    .foregroundStyle(.secondary)
+            }
+            .tabItem { Label("GIF", systemImage: "film") }
 
             shortcuts
                 .tabItem { Label("Hotkeys", systemImage: "keyboard") }
@@ -108,7 +116,7 @@ struct SettingsView: View {
                     }
                 }
             }
-            Text("Click a shortcut, then press Control, Option or Command with a letter or number. Esc cancels. Record GIF becomes active in M4.")
+            Text("Click a shortcut, then press Control, Option or Command with a letter or number. Esc cancels.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .onDisappear { hotkeys.cancelRecording() }

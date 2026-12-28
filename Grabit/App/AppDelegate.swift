@@ -9,7 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Unit tests run inside the app; don't put an icon in the menu bar for them.
         guard NSClassFromString("XCTestCase") == nil else { return }
-        let coordinator = CaptureCoordinator(settings: settings)
+        let coordinator = CaptureCoordinator(settings: settings, hotkeys: hotkeys)
         menuBarController = MenuBarController(coordinator: coordinator, settings: settings, hotkeys: hotkeys)
         hotkeys.onCapture = { mode in coordinator.capture(mode) }
         hotkeys.start()
