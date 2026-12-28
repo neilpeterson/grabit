@@ -24,9 +24,10 @@ references point to SPEC.md. Check off each task as it is completed.
 - [x] Menu items: Capture Full Screen, Quit (other items added in later milestones) (FR-2)
 
 ### Permissions
-- [x] `PermissionManager`: check Screen Recording access (`CGPreflightScreenCaptureAccess`)
-- [x] Request access on first capture (`CGRequestScreenCaptureAccess`)
-- [x] Alert explaining why access is needed, with a button that opens System Settings (FR-5)
+- [x] Separate Debug and Release bundle IDs so macOS can distinguish their Screen Recording permissions
+- [x] Let ScreenCaptureKit request access on the first capture, without a separate Core Graphics preflight
+- [x] `PermissionManager`: show Settings guidance only for a ScreenCaptureKit permission denial
+- [x] Show access guidance in the menu without covering the macOS permission prompt (FR-5)
 - [x] Handle denied access without crashing or hanging (FR-6)
 
 ### Full-screen capture
@@ -56,26 +57,26 @@ references point to SPEC.md. Check off each task as it is completed.
 ## M2 — Region, window, and delayed capture
 
 ### Region capture (FR-7)
-- [ ] `RegionSelectionOverlay`: dimmed borderless window on every display
-- [ ] Drag to select, with a crosshair and live pixel dimensions
-- [ ] Esc cancels; releasing the mouse captures
-- [ ] Limit the selection to a single display
-- [ ] Convert from points to pixels correctly on mixed-scale setups (NFR-3)
-- [ ] Capture the selected rectangle with ScreenCaptureKit
+- [x] `SelectionOverlay`: dimmed borderless window on every display
+- [x] Drag to select, with a crosshair and live pixel dimensions
+- [x] Esc cancels; releasing the mouse captures
+- [x] Limit the selection to a single display
+- [x] Convert from points to pixels correctly on mixed-scale setups (NFR-3)
+- [x] Capture the selected rectangle with ScreenCaptureKit
 
 ### Window capture (FR-8)
-- [ ] `WindowPicker`: highlight the window under the pointer, using `SCShareableContent`
-- [ ] Click to capture that window without its drop shadow
-- [ ] Esc cancels
+- [x] `WindowPicker`: highlight the window under the pointer, using `SCShareableContent`
+- [x] Click to capture that window without its drop shadow
+- [x] Esc cancels
 
 ### Delayed capture (FR-10)
-- [ ] `DelayTimer` with 3, 5, and 10 second options
-- [ ] Countdown shown in the menu bar icon or a small HUD (excluded from capture)
-- [ ] The countdown can be cancelled
-- [ ] Delayed Capture ▸ submenu, which picks a delay and then a capture mode
+- [x] `DelayTimer` with 3, 5, and 10 second options
+- [x] Countdown shown in the menu bar (cleared before capture)
+- [x] The countdown can be cancelled
+- [x] Delayed Capture ▸ submenu, which picks a delay and then a capture mode
 
 ### Menu
-- [ ] Add Capture Region, Capture Window, and Delayed Capture ▸ to the menu (FR-2)
+- [x] Add Capture Region, Capture Window, and Delayed Capture ▸ to the menu (FR-2)
 
 ### M2 check
 - [ ] Region and window captures have the correct size (captured size + 2 px) and a border
@@ -84,30 +85,32 @@ references point to SPEC.md. Check off each task as it is completed.
 ## M3 — Hotkeys and settings
 
 ### Global hotkeys (FR-26, FR-27)
-- [ ] `HotkeyManager` using Carbon `RegisterEventHotKey`
-- [ ] Register the default hotkeys: ⌃⌥⌘3 / 4 / 5 / 6
-- [ ] Show the current hotkey next to each menu item (FR-3)
-- [ ] Key recorder control to change hotkeys
-- [ ] Detect conflicts and tell the user about them
+- [x] `HotkeyManager` using Carbon `RegisterEventHotKey`
+- [x] Register ⌃⌥⌘3 / 4 / 5 and store the GIF shortcut (⌃⌥⌘6) for M4
+- [x] Show the current hotkey next to each menu item (FR-3)
+- [x] Key recorder control to change hotkeys
+- [x] Detect conflicts and tell the user about them
 
 ### Settings
-- [ ] `SettingsStore` backed by `UserDefaults`, with defaults from SPEC
-- [ ] SwiftUI Settings window with tabs: General, Capture, Border, Output, GIF, Hotkeys
-- [ ] Border: enabled, width (1–10 px), color
-- [ ] Output: action (Clipboard / File / Both) (FR-24), save folder picker, filename pattern
-- [ ] General: sounds on/off, confirmation HUD on/off (FR-25)
-- [ ] Capture: default delay
-- [ ] Add Settings… to the menu
-- [ ] Unit tests for `SettingsStore` defaults and persistence
+- [x] `SettingsStore` backed by `UserDefaults`, with defaults from SPEC
+- [x] SwiftUI Settings window with tabs: General, Capture, Border, Output, GIF (controls in M4), Hotkeys
+- [x] Border: enabled, width (1–10 px), color
+- [x] Output: action (Clipboard / File / Both) (FR-24), save folder picker, filename pattern
+- [x] General: sounds on/off, confirmation HUD on/off (FR-25)
+- [x] Capture: default delay
+- [x] Add Settings… to the menu
+- [x] Unit tests for `SettingsStore` defaults and persistence
 
 ### M3 check
 - [ ] Hotkeys work while another app is focused
-- [ ] Changes in Settings take effect without restarting the app
+- [x] Verify live border and destination changes without restarting the app
 
 ## M4 — GIF recording
 
+- [ ] Activate the configured GIF start/stop shortcut (default ⌃⌥⌘6)
+
 - [ ] `GIFRecorder`: capture frames of the selected region with `SCStream` (FR-13)
-- [ ] Reuse `RegionSelectionOverlay` to pick the region
+- [ ] Reuse `SelectionOverlay` to pick the region
 - [ ] `RecordingHUD`: menu bar indicator plus a floating Stop button, excluded from capture (FR-14)
 - [ ] Stop with the GIF hotkey, Esc, or the Stop button
 - [ ] Frame rate setting (default 10 fps, max 30) (FR-15)
@@ -127,7 +130,7 @@ references point to SPEC.md. Check off each task as it is completed.
 ## M5 — Polish and distribution
 
 - [ ] Launch at login with `SMAppService` (FR-4)
-- [ ] Confirmation HUD after a capture (FR-25)
+- [x] Confirmation HUD after a capture (FR-25, implemented in M3)
 - [ ] App icon and menu bar template icon
 - [ ] Check idle memory (< 50 MB) and idle CPU (~0%) (NFR-1)
 - [ ] Check the app bundle size (< 10 MB) (NFR-2)

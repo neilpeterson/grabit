@@ -42,6 +42,7 @@ and simplicity matter more than breadth.
 | Architectures | Apple silicon and Intel (universal) |
 | Distribution | Unsigned local builds at first. Signing and notarization come later |
 | App name / bundle ID | Grabit / `com.neilpeterson.grabit` |
+| Debug build | Grabit Debug / `com.neilpeterson.grabit.debug` (separate Screen Recording permission) |
 
 ## 5. Functional requirements
 
@@ -56,9 +57,10 @@ and simplicity matter more than breadth.
 
 ### 5.2 Permissions
 
-- FR-5: On first capture, if Screen Recording permission is missing, explain
-  why it is needed and offer to open System Settings → Privacy & Security →
-  Screen & System Audio Recording.
+- FR-5: Let ScreenCaptureKit request access on first use. If it reports a denial,
+  show a menu bar indicator and menu actions for Screen Recording settings and
+  revealing the running app in Finder. Never cover the macOS prompt with another
+  dialog. Clear the indicator after a successful capture.
 - FR-6: Grabit must not crash or hang when permission is denied. It shows a
   clear message instead.
 
@@ -72,9 +74,11 @@ and simplicity matter more than breadth.
   Clicking captures that window without its drop shadow, so the border
   (FR-20) sits directly on the window edge. Esc cancels.
 - FR-9 **Full screen**: Captures the display that contains the mouse pointer.
-- FR-10 **Delayed capture**: Waits N seconds (3, 5, or 10; the default is
-  configurable) before starting the chosen mode. A countdown shows in the
-  menu bar icon or a small HUD. The countdown can be cancelled.
+- FR-10 **Delayed capture**: Menu captures and global hotkeys default to no
+  delay. Settings can change this to 3, 5, or 10 seconds. For a one-shot
+  override, choose the delay in Delayed Capture, then
+  the mode. The menu bar shows the seconds remaining and offers Cancel Delayed
+  Capture until the countdown ends.
 - FR-11 Captures are taken at native (Retina) pixel resolution.
 - FR-12 Grabit's own overlays and HUDs never appear in the captured output.
 
@@ -111,7 +115,8 @@ and simplicity matter more than breadth.
   configurable folder (default `~/Pictures/Grabit`). The folder is created if
   it doesn't exist.
 - FR-23 The default filename pattern is `Grabit yyyy-MM-dd 'at' HH.mm.ss.png`
-  (or `.gif`). Name collisions get a ` (n)` suffix.
+  (or `.gif`). Settings uses `Grabit {date} at {time}` with an automatic
+  extension. Name collisions get a ` (n)` suffix.
 - FR-24 Settings choose the output action: Clipboard, File, or Both. The
   default is Both.
 - FR-25 After a capture, show a brief, non-blocking confirmation (sound and/or
@@ -129,8 +134,9 @@ and simplicity matter more than breadth.
   | Capture Full Screen | ⌃⌥⌘3 |
   | Record GIF (start/stop) | ⌃⌥⌘6 |
 
-- FR-27 Hotkeys can be changed in Settings with a key recorder. Conflicts are
-  reported to the user.
+- FR-27 Record a letter or number with Control, Option or Command and optional
+  Shift. Esc cancels. Report conflicts and keep the previous shortcut.
+  The GIF shortcut can be configured in M3 but is only active from M4.
 
 ### 5.8 Settings
 
@@ -156,7 +162,7 @@ A single SwiftUI Settings window, persisted with `UserDefaults`:
 ```
 Grabit/
   App/            GrabitApp, AppDelegate, MenuBarController
-  Capture/        CaptureCoordinator, RegionSelectionOverlay, WindowPicker,
+  Capture/        CaptureCoordinator, SelectionOverlay, WindowPicker,
                   ScreenCapturer (ScreenCaptureKit), DelayTimer
   Recording/      GIFRecorder (SCStream), GIFEncoder (ImageIO), RecordingHUD
   Processing/     BorderRenderer (pure CGImage -> CGImage)

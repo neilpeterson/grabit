@@ -30,6 +30,9 @@ targets:
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         ENABLE_APP_SANDBOX: NO
       configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.neilpeterson.grabit.debug
+          INFOPLIST_KEY_CFBundleDisplayName: Grabit Debug
         Release:
           ENABLE_HARDENED_RUNTIME: YES
   GrabitTests:

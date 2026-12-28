@@ -1,42 +1,68 @@
 import AppKit
 
-/// Runs the capture pipeline: trigger → capture → border → output.
+enum CaptureMode: String, CaseIterable {
+    case region = "Capture Region"
+    case window = "Capture Window"
+    case fullScreen = "Capture Full Screen"
+}
+
 @MainActor
 final class CaptureCoordinator {
     private let capturer = ScreenCapturer()
-    private let fileWriter = FileWriter()
-    private var isCapturing = false
+    private let settings: SettingsStore
+    private var captureTask: Task<Void, Never>?
+    var countdownChanged: ((Int?) -> Void)?
+    var accessNeeded: ((Bool) -> Void)?
 
-    // Fixed until Settings exist (M3).
-    private let borderWidth = 1
-    private let borderColor = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
+    init(settings: SettingsStore) {
+        self.settings = settings
+    }
 
-    func captureFullScreen() {
-        guard !isCapturing, PermissionManager.ensureScreenRecordingAccess() else { return }
-        isCapturing = true
+    func cancelDelay() {
+        captureTask?.cancel()
+    }
 
-        Task {
-            defer { isCapturing = false }
+    func capture(_ mode: CaptureMode, delay override: Int? = nil) {
+        guard captureTask == nil else { return }
+        let delay = override ?? settings.value.delay
+        CaptureFeedback.dismiss()
+        captureTask = Task {
+            defer { captureTask = nil }
             do {
-                // Let the menu finish closing so it isn't in the shot.
-                try await Task.sleep(for: .milliseconds(150))
-                let image = try await capturer.captureDisplayUnderMouse()
+                if delay > 0 {
+                    try await DelayTimer.wait(seconds: delay) { self.countdownChanged?($0) }
+                }
+                if mode == .fullScreen {
+                    // Let the menu and countdown disappear before taking the shot.
+                    try await Task.sleep(for: .milliseconds(150))
+                }
+                let image = try await capturer.capture(mode)
+                accessNeeded?(false)
                 try deliver(image)
             } catch is CancellationError {
                 return
+            } catch where PermissionManager.isScreenRecordingDenied(error) {
+                // ScreenCaptureKit can return userDeclined while macOS is still asking.
+                accessNeeded?(true)
             } catch {
                 showError(error)
             }
         }
     }
 
-    private func deliver(_ image: CGImage) throws {
-        let bordered = try BorderRenderer.render(image, width: borderWidth, color: borderColor)
+    func deliver(_ image: CGImage, pasteboard: NSPasteboard = .general) throws {
+        let options = settings.value
+        let bordered = try BorderRenderer.render(image, width: options.border ? options.width : 0,
+                                                 color: options.color.cgColor)
         let png = try PNGEncoder.encode(bordered)
 
-        try ClipboardWriter.writePNG(png)
-        _ = try fileWriter.writePNG(png)
-        CaptureFeedback.playSound()
+        if options.output != .file { try ClipboardWriter.writePNG(png, to: pasteboard) }
+        if options.output != .clipboard {
+            let writer = FileWriter(directory: options.directory, formatter: FilenameFormatter(pattern: options.pattern))
+            _ = try writer.writePNG(png)
+        }
+        if options.sound { CaptureFeedback.playSound() }
+        if options.confirmation { CaptureFeedback.show(options.output) }
     }
 
     private func showError(_ error: Error) {
@@ -46,5 +72,18 @@ final class CaptureCoordinator {
         alert.messageText = "Capture failed"
         alert.informativeText = error.localizedDescription
         alert.runModal()
+    }
+}
+
+@MainActor
+enum DelayTimer {
+    static func wait(seconds: Int, update: (Int?) -> Void) async throws {
+        defer { update(nil) }
+        let start = ContinuousClock.now
+        for elapsed in 0..<seconds {
+            update(seconds - elapsed)
+            try await Task.sleep(until: start + .seconds(elapsed + 1), clock: .continuous)
+        }
+        try Task.checkCancellation()
     }
 }
