@@ -1,5 +1,19 @@
 import AppKit
 
+enum AppTheme: String, CaseIterable, Codable {
+    case system = "System"
+    case light = "Light"
+    case dark = "Dark"
+
+    var appearance: NSAppearance? {
+        switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
 enum OutputAction: String, CaseIterable, Codable {
     case clipboard = "Clipboard"
     case file = "File"
@@ -33,7 +47,13 @@ struct CaptureSettings: Codable, Equatable {
         .appendingPathComponent("Grabit", isDirectory: true)
     var pattern = FilenameFormatter.defaultPattern
     var shortcuts: [HotkeyAction: Shortcut] = [:]
-    // Optional storage keeps existing M3 preferences decodable.
+    // Optional storage keeps preferences from earlier versions decodable.
+    private var preferredTheme: AppTheme?
+    var theme: AppTheme {
+        get { preferredTheme ?? .system }
+        set { preferredTheme = newValue }
+    }
+
     private var recording: GIFSettings?
     var gif: GIFSettings {
         get { recording ?? GIFSettings() }

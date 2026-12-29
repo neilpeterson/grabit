@@ -1,12 +1,13 @@
 # Grabit — Specification
 
-Status: Draft v0.1
+Status: Personal builds. Public release and remaining manual checks are
+tracked in [TASKS.md](TASKS.md).
 
 ## 1. Overview
 
 Grabit is a lightweight, native macOS screen capture utility inspired by Snagit.
 It is a menu bar app with global hotkeys. It captures a region, a window, or the
-full screen as an image, or records a region as an animated GIF. Every image
+full screen as an image or as an animated GIF. Every image
 gets a 1 px black border and is copied to the clipboard and/or saved as a PNG.
 
 Grabit deliberately implements only a small subset of Snagit features. Speed
@@ -21,7 +22,8 @@ and simplicity matter more than breadth.
 
 ## 3. Non-goals (v1)
 
-- Annotation or markup editor (arrows, text, shapes, blur, crop, and so on).
+- Freehand drawing, standalone shape drawing, cropping, and GIF editing beyond
+  frame cuts.
 - Video recording to MP4/MOV.
 - Scrolling capture.
 - Capture library or history.
@@ -40,9 +42,14 @@ and simplicity matter more than breadth.
 | Hotkeys | Carbon `RegisterEventHotKey` (or a small wrapper); no third-party dependency unless agreed |
 | Minimum OS | macOS 14 Sonoma |
 | Architectures | Apple silicon and Intel (universal) |
-| Distribution | Universal ZIP. Ad-hoc locally by default; Developer ID and notarization for public distribution |
+| Distribution | Universal ZIP. Apple Development for personal updates; ad-hoc without local signing configuration; Developer ID and notarization for public distribution |
 | App name / bundle ID | Grabit / `com.neilpeterson.grabit` |
 | Debug build | Grabit Debug / `com.neilpeterson.grabit.debug` (separate Screen Recording permission) |
+
+Version tags (`vMAJOR.MINOR.PATCH`) matching the built app create a draft
+GitHub release after tests and universal packaging pass. The draft includes
+release notes, a test ZIP and a SHA-256 checksum. Public releases require
+manual replacement with the notarized ZIP and its corresponding checksum.
 
 ## 5. Functional requirements
 
@@ -51,7 +58,8 @@ and simplicity matter more than breadth.
 - FR-1: Runs as a menu bar app (`LSUIElement = YES`), so it has no Dock icon.
 - FR-2: The menu bar menu has these items: Capture Region, Capture Window,
   Capture Full Screen, Record GIF, Delayed Capture ▸ (3s / 5s / 10s),
-  Settings…, and Quit.
+  View Last Screenshot…, Edit Last Screenshot…, Edit Last GIF…, Settings…,
+  and Quit.
 - FR-3: Each menu item shows its current global hotkey.
 - FR-4: Launch at login is opt-in. Read registration from `SMAppService.mainApp`
   rather than storing a second preference. Link to Login Items when approval is required.
@@ -73,7 +81,8 @@ and simplicity matter more than breadth.
   Selections cannot span displays in v1.
 - FR-8 **Window**: Moving the pointer highlights the window under the cursor.
   Clicking captures that window without its drop shadow, so the border
-  (FR-20) sits directly on the window edge. Esc cancels.
+  (FR-20) follows the window's rounded or square corners. Pixels outside
+  the outline remain transparent. Other capture modes keep rectangular borders. Esc cancels.
 - FR-9 **Full screen**: Captures the display that contains the mouse pointer.
 - FR-10 **Delayed capture**: Menu captures and global hotkeys default to no
   delay. Settings can change this to 3, 5, or 10 seconds. For a one-shot
@@ -85,9 +94,9 @@ and simplicity matter more than breadth.
 
 ### 5.4 GIF recording
 
-- FR-13: The user selects a region (same overlay as FR-7), and recording
-  starts.
-- FR-14: While recording, a menu bar indicator and a floating Stop control
+- FR-13: Record a region (same overlay as FR-7), window, or full display
+  (FR-39). The existing GIF shortcut starts region selection.
+- FR-14: While recording, a live outline, menu bar indicator, and floating Stop control
   (excluded from capture) are visible. Pressing the GIF hotkey again or Esc
   stops recording.
 - FR-15: Frame rate is configurable (default 10 fps, maximum 30).
@@ -138,19 +147,39 @@ and simplicity matter more than breadth.
 
 - FR-27 Record a letter or number with Control, Option or Command and optional
   Shift. Esc cancels. Report conflicts and keep the previous shortcut.
-  The GIF shortcut toggles recording after region selection.
+  The GIF shortcut starts region selection or stops any active GIF recording.
 
 ### 5.8 Settings
 
 A single SwiftUI Settings window, persisted with `UserDefaults` except for
 the macOS-managed login item:
 
-- General: launch at login, sounds, confirmation HUD.
+- General: theme (FR-31), launch at login, sounds, confirmation HUD.
 - Capture: default delay.
 - Border: enabled, width, color.
 - Output: action (Clipboard / File / Both), save folder, filename pattern.
 - GIF: fps, max duration, max dimension.
 - Hotkeys: recorder for each action.
+
+FR-31: Settings → General → Theme offers System (follow macOS, the default),
+Light, and Dark. The selection applies immediately to Grabit's interface,
+including the viewer, editor, and confirmation HUD, and persists across
+launches. It does not change captured pixels or border colors.
+
+### 5.9 Optional screenshot editing
+
+- FR-28: Deliver the original immediately using the configured destinations.
+  Retain only the latest screenshot PNG in memory until replaced or quit.
+  Offer View and Edit on the confirmation and View Last Screenshot and Edit
+  Last Screenshot in the menu, even when confirmations are disabled. View
+  opens a read-only preview with Close and an in-place switch to Edit.
+  Viewing does not change the clipboard or saved file. GIFs do not replace it.
+- FR-29: Drag from tail to tip for a red arrow or across a selected area for
+  Gaussian blur. Allow repeated edits and undo. The editor scales the preview
+  to fit but renders at original pixel dimensions with no additional border.
+- FR-30: Copy places a flattened PNG on the clipboard and closes the editor.
+  Cancel discards the edits. Neither action rewrites saved files. Blur is a
+  visual effect, not secure redaction.
 
 ## 6. Non-functional requirements
 
@@ -160,7 +189,7 @@ the macOS-managed login item:
 - NFR-4: No network access.
 - NFR-5: Surface errors, including which output succeeded if the other failed.
 
-## 7. Architecture (proposed)
+## 7. Architecture
 
 ```
 Grabit/
@@ -168,7 +197,8 @@ Grabit/
   Capture/        CaptureCoordinator, SelectionOverlay, WindowPicker,
                   ScreenCapturer (ScreenCaptureKit), DelayTimer
   Recording/      GIFRecorder (SCStream), GIFEncoder (ImageIO), RecordingHUD
-  Processing/     BorderRenderer (pure CGImage -> CGImage)
+  Processing/     BorderRenderer, MarkupRenderer, TextAnnotation, GIFRecording
+  Editing/        ScreenshotEditor, GIFEditor
   Output/         ClipboardWriter, FileWriter, FilenameFormatter
   Hotkeys/        HotkeyManager
   Settings/       SettingsStore, SettingsView
@@ -185,6 +215,14 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
   non-Retina display.
 - A GIF recording at 10 fps for 5 s produces a looping GIF with about 50 bordered
   frames.
+- Cutting a middle range preserves the other frames in order, with their
+  timing and loop behavior intact. A cut cannot remove every frame.
+- Text and blur edits can be undone independently. Round blur leaves the
+  corners of the selection untouched. Copy preserves the PNG dimensions.
+- Repositioning a blur restores its former location and blurs the destination.
+  Copied images include transformed annotations but no editing handles.
+- Record a region, window, and full display. The live outline must match
+  the target and disappear on stop, without appearing in any GIF frames.
 - Clipboard output can be pasted into Preview, Slack, and Notes.
 - Denying Screen Recording permission produces guidance, not a crash.
 - Default hotkeys work while another app is focused.
@@ -193,10 +231,15 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
 
 1. M1: Project skeleton, menu bar shell, permissions, full-screen capture, then
    border, then clipboard and file output.
-2. M2: Region and window capture, delayed capture.
-3. M3: Global hotkeys and Settings window.
+2. M2: Region and window capture, window-aware borders, delayed capture.
+3. M3: Global hotkeys and Settings, including System, Light, and Dark themes.
 4. M4: GIF recording.
-5. M5: Polish, launch at login, signing and notarization.
+5. M5: Polish, launch at login, signed personal updates, and GitHub release
+   draft workflow. Public signing, notarization, and publication are pending.
+6. M6: Read-only screenshot viewing and optional editing with arrows and blur.
+7. M7: GIF cuts, white app icon, blur shapes, and text (see §11).
+8. M8: Annotation transforms and GIF recording targets (see §12).
+9. M9: Non-destructive GIF timeline deletion and repeated edits (FR-40).
 
 ## 10. Decisions
 
@@ -206,3 +249,44 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
   rate and duration are configurable.
 - GIFs are copied to the clipboard by default, following the output action
   (FR-24).
+
+## 11. Editing and app icon (M7)
+
+- FR-32 **Animated GIF editor:** Use a range slider to select a contiguous
+  span of frames. Delete Selection removes the selected frames, keeping the remaining
+  frames in order with their original timing and loop behavior.
+  Open from the recording confirmation or
+  Edit Last GIF. Send the result to the configured destinations without
+  replacing the original recording or the last screenshot.
+- FR-33 **App icon:** Use the [white icon with fine black line art](docs/icon-white.png)
+  at all macOS app icon sizes. Keep the menu bar camera as a template image.
+- FR-34 **Blur shapes:** Square uses a square-cornered rectangle and Round
+  uses an ellipse inside the dragged bounds. Blur only the selected area.
+  These are masks, not drawn shapes.
+- FR-35 **Text:** Allow users to place text on a screenshot in Edit, undo it,
+  and include it in the copied PNG without changing the saved original.
+
+## 12. Annotation transforms and GIF recording targets (M8)
+
+- FR-36 **Move:** In Edit, drag existing text, arrows, or either blur mask.
+  Recompute blur at its new location and restore the old area. Keep the
+  original intact. Each completed gesture is one undo step.
+- FR-37 **Rotate:** Rotate selected text or arrows around their center with
+  an on-canvas control. Undo reverses rotation. Selection controls never
+  appear in copied images, and View remains read-only.
+- FR-38 **Recording outline:** Show a persistent, click-through outline on
+  the recorded area while recording. Track window movement, exclude Grabit
+  controls and the outline from recordings, and remove them on stop or error.
+- FR-39 **GIF targets:** Offer region, window without shadow, and the full
+  display under the pointer. Keep the existing GIF shortcut, stop controls,
+  frame rate, size cap, duration, border, output, and editing behavior.
+
+## 13. GIF timeline editing (M9)
+
+- FR-40: Highlight the frames to remove in blue and identify which frames
+  will meet after a middle cut. Delete Selection removes the range inclusively,
+  joining the surrounding frames without gaps or changes to image pixels.
+  Step through the join, repeat cuts, and undo one deletion at a time,
+  restoring its selection.
+  Export a separate GIF with the original timing of retained frames and loop
+  settings. Cancel leaves the original file and clipboard untouched.

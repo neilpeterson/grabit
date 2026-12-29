@@ -2,13 +2,15 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class MenuBarController: NSObject, NSMenuDelegate {
+final class MenuBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private let statusItem: NSStatusItem
     private let coordinator: CaptureCoordinator
 
     private let settings: SettingsStore
     private let hotkeys: HotkeyManager
     private var settingsWindow: NSWindow?
+    private let editor = ScreenshotEditor()
+    private let gifEditor = GIFEditor()
     private var needsAccess = false
 
     init(coordinator: CaptureCoordinator, settings: SettingsStore, hotkeys: HotkeyManager,
@@ -25,6 +27,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             button.image = image
         }
         statusItem.menu = makeMenu()
+        coordinator.openLastScreenshot = { [weak self] mode in self?.openScreenshot(mode) }
+        coordinator.openLastGIF = { [weak self] in self?.openLastGIF() }
         coordinator.recordingChanged = { [weak self] state in
             guard let self else { return }
             statusItem.menu?.cancelTracking()
@@ -83,6 +87,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(withTitle: "Delayed Capture", action: nil, keyEquivalent: "").submenu = delayed
 
         menu.addItem(.separator())
+        for mode in ScreenshotMode.allCases {
+            let item = menu.addItem(withTitle: "\(mode.title) Last Screenshot…",
+                                    action: #selector(openLastScreenshot(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = mode
+        }
+        menu.addItem(withTitle: "Edit Last GIF…", action: #selector(openLastGIF), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
 
         let quit = NSMenuItem(title: "Quit Grabit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -93,18 +104,22 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func captureMenu(delay: Int) -> NSMenu {
         let menu = NSMenu()
-        for action in HotkeyAction.allCases {
-            let item = menu.addItem(withTitle: action.title, action: #selector(capture(_:)), keyEquivalent: "")
+        let gifMenu = NSMenu()
+        if delay == 0 { gifMenu.delegate = self }
+        for mode in CaptureMode.allCases {
+            let parent = mode.isGIF ? gifMenu : menu
+            let item = parent.addItem(withTitle: mode.menuTitle, action: #selector(capture(_:)), keyEquivalent: "")
             item.target = self
-            item.representedObject = action
+            item.representedObject = mode
             item.tag = delay
         }
+        menu.addItem(withTitle: HotkeyAction.gif.title, action: nil, keyEquivalent: "").submenu = gifMenu
         return menu
     }
 
     @objc private func capture(_ sender: NSMenuItem) {
-        guard let action = sender.representedObject as? HotkeyAction else { return }
-        coordinator.capture(action.mode, delay: sender.tag == 0 ? nil : sender.tag)
+        guard let mode = sender.representedObject as? CaptureMode else { return }
+        coordinator.capture(mode, delay: sender.tag == 0 ? nil : sender.tag)
     }
 
     @objc private func stopRecording() {
@@ -113,9 +128,37 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         for item in menu.items {
-            guard let action = item.representedObject as? HotkeyAction else { continue }
+            guard let mode = item.representedObject as? CaptureMode,
+                  let action = HotkeyAction.allCases.first(where: { $0.mode == mode }) else { continue }
             let suffix = hotkeys.isActive(action) ? "    " + settings.value.shortcut(for: action).display : ""
-            item.title = action.title + suffix
+            item.title = mode.menuTitle + suffix
+        }
+    }
+
+    @objc private func openLastScreenshot(_ sender: NSMenuItem) {
+        guard let mode = sender.representedObject as? ScreenshotMode else { return }
+        openScreenshot(mode)
+    }
+
+    private func openScreenshot(_ mode: ScreenshotMode) {
+        guard let png = coordinator.lastScreenshot else { return }
+        CaptureFeedback.dismiss()
+        editor.open(png, mode: mode)
+    }
+
+    @objc private func openLastGIF() {
+        guard let recording = coordinator.lastGIF else { return }
+        CaptureFeedback.dismiss()
+        gifEditor.open(recording) { [coordinator, settings] data in
+            try await coordinator.deliverGIF(data, options: settings.value, isEdit: true)
+        }
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(openLastScreenshot(_:)): return coordinator.lastScreenshot != nil
+        case #selector(openLastGIF): return coordinator.lastGIF != nil
+        default: return true
         }
     }
 

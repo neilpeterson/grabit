@@ -25,13 +25,10 @@ final class GIFRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked 
     }
 
     @MainActor
-    func record(filter: SCContentFilter, region: CGRect, started: () -> Void, stopped: () -> Void) async throws -> Data {
+    func record(filter: SCContentFilter, configuration config: SCStreamConfiguration,
+                started: () -> Void, stopped: () -> Void) async throws -> Data {
         guard !stopRequested else { throw CancellationError() }
-        let scale = CGFloat(filter.pointPixelScale)
-        let size = options.gif.frameSize(width: Int((region.width * scale).rounded()),
-                                         height: Int((region.height * scale).rounded()), border: options.borderWidth)
-        let config = SCStreamConfiguration()
-        config.sourceRect = region
+        let size = options.gif.frameSize(width: config.width, height: config.height, border: options.borderWidth)
         config.width = Int(size.width)
         config.height = Int(size.height)
         config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(options.gif.fps))

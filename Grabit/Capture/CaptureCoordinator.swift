@@ -5,6 +5,17 @@ enum CaptureMode: String, CaseIterable {
     case window = "Capture Window"
     case fullScreen = "Capture Full Screen"
     case gif = "Record GIF"
+    case gifWindow = "Window"
+    case gifFullScreen = "Full Screen"
+
+    var menuTitle: String { self == .gif ? "Region" : rawValue }
+
+    var isGIF: Bool {
+        switch self {
+        case .gif, .gifWindow, .gifFullScreen: true
+        case .region, .window, .fullScreen: false
+        }
+    }
 }
 
 @MainActor
@@ -14,6 +25,10 @@ final class CaptureCoordinator {
     private var captureTask: Task<Void, Never>?
     var countdownChanged: ((Int?) -> Void)?
     var accessNeeded: ((Bool) -> Void)?
+    private(set) var lastScreenshot: Data?
+    var openLastScreenshot: ((ScreenshotMode) -> Void)?
+    private(set) var lastGIF: GIFRecording?
+    var openLastGIF: (() -> Void)?
 
     enum RecordingState { case idle, recording, encoding }
     var recordingChanged: ((RecordingState) -> Void)?
@@ -30,7 +45,7 @@ final class CaptureCoordinator {
     }
 
     func capture(_ mode: CaptureMode, delay override: Int? = nil) {
-        if mode == .gif, let recorder {
+        if mode.isGIF, let recorder {
             recorder.stop()
             return
         }
@@ -43,17 +58,18 @@ final class CaptureCoordinator {
                 if delay > 0 {
                     try await DelayTimer.wait(seconds: delay) { self.countdownChanged?($0) }
                 }
-                if mode == .gif {
-                    try await recordGIF()
-                    return
-                }
-                if mode == .fullScreen {
-                    // Let the menu and countdown disappear before taking the shot.
+                if mode == .fullScreen || mode == .gifFullScreen {
+                    // Let the menu and countdown disappear before capturing.
                     try await Task.sleep(for: .milliseconds(150))
                 }
-                let image = try await capturer.capture(mode)
+                let selection = try await capturer.select(mode)
+                if mode.isGIF {
+                    try await recordGIF(selection)
+                    return
+                }
+                let image = try await capturer.capture(selection)
                 accessNeeded?(false)
-                try deliver(image)
+                try deliver(image, isWindow: mode == .window)
             } catch is CancellationError {
                 return
             } catch where PermissionManager.isScreenRecordingDenied(error) {
@@ -65,38 +81,44 @@ final class CaptureCoordinator {
         }
     }
 
-    private func recordGIF() async throws {
-        let selection = try await SelectionOverlay().select()
-        guard let region = selection.region else { throw CancellationError() }
+    private func recordGIF(_ selection: SelectionOverlay.Selection) async throws {
+        let region = try selection.hudRegion()
         let options = settings.value
         let session = try GIFRecorder(options: options)
         recorder = session
-        let hud = RecordingHUD(screen: selection.screen, region: region) { session.stop() }
+        let hud = RecordingHUD(screen: selection.screen, region: region,
+                               trackedWindowID: selection.window?.windowID) { session.stop() }
         defer {
             hud.dismiss()
             hotkeys?.releaseEscape()
             recorder = nil
             recordingChanged?(.idle)
         }
-        let filter = try await capturer.displayFilter(for: selection.screen, excluding: hud.windowID)
+        let filter = try await capturer.filter(for: selection, excluding: hud.windowIDs)
+        let config = capturer.configuration(for: selection, filter: filter)
         try hotkeys?.registerEscape()
-        let gif = try await session.record(filter: filter, region: region) {
+        let gif = try await session.record(filter: filter, configuration: config) {
             accessNeeded?(false)
             recordingChanged?(.recording)
+            hud.show()
         } stopped: {
             hud.dismiss()
             hotkeys?.releaseEscape()
             recordingChanged?(.encoding)
         }
-        try deliverGIF(gif, options: options)
+        try await deliverGIF(gif, options: options)
     }
 
-    func deliverGIF(_ data: Data, options: CaptureSettings, pasteboard: NSPasteboard = .general) throws {
+    func deliverGIF(_ data: Data, options: CaptureSettings, pasteboard: NSPasteboard = .general,
+                    isEdit: Bool = false) async throws {
         let clipboardOnly = options.output == .clipboard
         let directory = clipboardOnly ? FileManager.default.temporaryDirectory : options.directory
         let pattern = clipboardOnly ? "Grabit-\(UUID().uuidString)" : options.pattern
         let writer = FileWriter(directory: directory, formatter: FilenameFormatter(pattern: pattern))
-        let url = try writer.write(data, fileExtension: "gif")
+        let url = try await Task.detached(priority: .userInitiated) {
+            try writer.write(data, fileExtension: "gif")
+        }.value
+        if !isEdit { lastGIF = GIFRecording(data) }
         if options.output != .file {
             do {
                 try ClipboardWriter.writeGIF(data, url: url, to: pasteboard)
@@ -105,13 +127,15 @@ final class CaptureCoordinator {
             }
         }
         if options.sound { CaptureFeedback.playSound() }
-        if options.confirmation { CaptureFeedback.show(options.output, isGIF: true) }
+        if options.confirmation {
+            CaptureFeedback.showGIF(options.output, edit: isEdit ? nil : openLastGIF)
+        }
     }
 
-    func deliver(_ image: CGImage, pasteboard: NSPasteboard = .general) throws {
+    func deliver(_ image: CGImage, isWindow: Bool = false, pasteboard: NSPasteboard = .general) throws {
         let options = settings.value
         let bordered = try BorderRenderer.render(image, width: options.borderWidth,
-                                                 color: options.color.cgColor)
+                                                 color: options.color.cgColor, isWindow: isWindow)
         let png = try PNGEncoder.encode(bordered)
 
         if options.output != .file { try ClipboardWriter.writePNG(png, to: pasteboard) }
@@ -120,11 +144,13 @@ final class CaptureCoordinator {
             do {
                 _ = try writer.writePNG(png)
             } catch where options.output == .both {
+                lastScreenshot = png
                 throw GrabitError.partialOutput("The screenshot is on the clipboard.", error)
             }
         }
+        lastScreenshot = png
         if options.sound { CaptureFeedback.playSound() }
-        if options.confirmation { CaptureFeedback.show(options.output) }
+        if options.confirmation { CaptureFeedback.show(options.output, open: openLastScreenshot) }
     }
 
     private func showError(_ error: Error) {

@@ -37,6 +37,40 @@ final class BorderRendererTests: XCTestCase {
         XCTAssertEqual(output.height, 5)
     }
 
+    func testWindowBorderFollowsOnlyRoundedCorners() throws {
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 80, height: 60, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+        context.addPath(CGPath(roundedRect: CGRect(x: 0, y: 0, width: 80, height: 60),
+                               cornerWidth: 20, cornerHeight: 20, transform: nil))
+        context.fillPath()
+        context.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
+        context.clear(CGRect(x: 38, y: 0, width: 4, height: 4))
+        let image = try XCTUnwrap(context.makeImage())
+        for width in [1, 3] {
+            let output = try BorderRenderer.render(image, width: width, color: black, isWindow: true)
+            let pixels = try rgbaPixels(of: output)
+            let right = output.width - 1
+            let bottom = output.height - 1
+            for (x, y) in [(0, 0), (right, 0), (right, bottom)] {
+                XCTAssertEqual(pixels[y][x][3], 0)
+                let d = 5 + width
+                let curve = pixels[abs(y - d)][abs(x - d)]
+                XCTAssertGreaterThan(curve[3], 150)
+                XCTAssertLessThan(curve[0], 100)
+            }
+            XCTAssertEqual(pixels[bottom][0], [0, 0, 0, 255])
+            XCTAssertEqual(pixels[0][40], [0, 0, 0, 255])
+            XCTAssertEqual(pixels[bottom - width][40 + width][3], 0)
+            XCTAssertEqual(pixels[30][40], [255, 0, 0, 255])
+        }
+        let region = try BorderRenderer.render(image, width: 1, color: black)
+        XCTAssertEqual(try rgbaPixels(of: region)[0][0], [0, 0, 0, 255])
+    }
+
     // MARK: - Helpers
 
     private func makeSolidImage(width: Int, height: Int, red: UInt8, green: UInt8, blue: UInt8) throws -> CGImage {

@@ -57,6 +57,27 @@ Add focused unit tests for pure logic (border rendering, filename formatting,
 GIF encoding, settings). Capture and UI behavior is verified manually against
 the acceptance criteria in SPEC.md §8.
 
+## Updating the installed app
+
+Grabit does not auto-update. When asked to "build and install the update on
+this Mac", use this workflow. Ordinary builds must not replace the installed
+app. No GitHub release or notarization is needed for a personal update.
+
+1. Regenerate the project and run the tests above. If they pass, run
+   `arch -arm64 /bin/bash scripts/package.sh` to create `build/Grabit-local.zip`.
+2. Extract the ZIP to a temporary directory. Verify the app with
+   `codesign --verify --strict --deep` and compare `codesign -dv --verbose=4`
+   for the extracted and installed apps. Use the same Apple Development
+   identity via `Signing.local.xcconfig`. Stop before replacing the app if
+   signing changed or fell back to ad-hoc.
+3. Quit Grabit, replace `/Applications/Grabit.app` with the verified copy,
+   then run `open /Applications/Grabit.app`. Confirm the running executable
+   is under `/Applications`, not a build or extraction directory.
+
+Preserve user settings and do not reset Screen Recording permission during
+updates. Each Mac needs initial approval, which should carry over with the
+same signing identity. Reuse the same ZIP to update other personal Macs.
+
 ## Workflow
 
 - When behavior changes, update SPEC.md in the same change.

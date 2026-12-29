@@ -10,6 +10,10 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             Form {
+                Picker("Theme", selection: $store.value.theme) {
+                    ForEach(AppTheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
                 Toggle("Launch Grabit at login", isOn: Binding(
                     get: { loginStatus == .enabled || loginStatus == .requiresApproval },
                     set: setLaunchAtLogin

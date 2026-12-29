@@ -66,6 +66,7 @@ references point to SPEC.md. Check off each task as it is completed.
 
 ### Window capture (FR-8)
 - [x] `WindowPicker`: highlight the window under the pointer, using `SCShareableContent`
+- [x] Follow rounded window corners without changing square corners or other capture modes (FR-8, FR-20)
 - [x] Click to capture that window without its drop shadow
 - [x] Esc cancels
 
@@ -97,6 +98,8 @@ references point to SPEC.md. Check off each task as it is completed.
 - [x] Border: enabled, width (1–10 px), color
 - [x] Output: action (Clipboard / File / Both) (FR-24), save folder picker, filename pattern
 - [x] General: sounds on/off, confirmation HUD on/off (FR-25)
+- [x] General: apply System, Light, or Dark immediately and persist the choice across launches (FR-31)
+- [x] Verify older settings default to System and retain existing preferences (FR-31)
 - [x] Capture: default delay
 - [x] Add Settings… to the menu
 - [x] Unit tests for `SettingsStore` defaults and persistence
@@ -131,13 +134,46 @@ references point to SPEC.md. Check off each task as it is completed.
 - [x] Launch at login with `SMAppService` (FR-4)
 - [ ] Verify opt-in launch after a real logout/login from Applications
 - [x] Confirmation HUD after a capture (FR-25, implemented in M3)
-- [x] High-contrast orange app icon and menu bar template icon
+- [x] Initial orange app icon (superseded in M7) and menu bar template icon
 - [x] Check idle memory and CPU (NFR-1): Release footprint 14 MB, 0.0% CPU
 - [x] Check app bundle size (NFR-2): 2.0 MB universal Release
 - [x] Review network use (NFR-4): no networking code or open Internet sockets observed at idle
 - [x] Review error handling (NFR-5), including partial output and login item failures
 - [ ] Run through every acceptance criterion in SPEC §8
 - [x] Configure optional persistent Release signing and packaging script
+- [x] Sign personal builds with Apple Development and document the local update workflow in AGENTS.md
+- [x] Install and relaunch the themed build from Applications with the same signing identity
 - [ ] Developer ID signing and notarization (requires certificate and Keychain profile)
 - [x] Packaged local universal ZIP (`build/Grabit-local.zip`)
+- [x] Configure tag-triggered GitHub release drafts with release notes, universal ZIP and SHA-256 checksum
+- [ ] Publish the first GitHub release with notarized assets
 - [x] Update README with install and usage instructions
+
+## M6 — Screenshot viewing and editing
+
+- [x] View the latest screenshot from the confirmation or menu and switch to Edit in place (FR-28)
+- [x] Preserve immediate capture output; offer Edit on the HUD and Edit Last Screenshot in the menu (FR-28)
+- [x] Draw arrows and blur rectangles at original pixel resolution with Undo (FR-29)
+- [x] Copy the edited PNG or cancel without overwriting the original file (FR-30)
+- [x] Check scaled drag coordinates, blur boundaries, undo, and clipboard output
+- [x] Verify View ignores drawing gestures and switches to Edit without changing the clipboard
+
+## M7 — GIF cuts, white app icon, blur masks, and text
+
+- [x] Select a frame range with a slider and cut it from an animated GIF (FR-32)
+- [x] [Compare icon options](docs/icon-preview.png) and apply the white design with fine black line art at all app icon sizes (FR-33)
+- [x] Add Square and Round blur masks, not standalone drawing tools (FR-34)
+- [x] Add text placement, undo, and flattened text output to the screenshot editor (FR-35)
+
+## M8 — Annotation transforms and GIF recording targets
+
+- [x] Drag text, arrows, and both blur masks to reposition them; undo moves (FR-36)
+- [x] Rotate text and arrows with an on-canvas control and undo rotation (FR-37)
+- [x] Show a live, click-through outline of the recording target, excluded from output (FR-38)
+- [x] Record a window or full display as a GIF alongside region recording (FR-39)
+- [ ] Manual: record each target on a Mac and check the saved GIF for framing and absence of recording controls
+
+## M9 — GIF timeline editing
+
+- [x] Delete the highlighted frame range, join both ends and step through the join (FR-40)
+- [x] Repeat cuts, undo individual deletions with selection restored, and export a separate GIF (FR-40)

@@ -1,3 +1,4 @@
+import ScreenCaptureKit
 import XCTest
 @testable import Grabit
 
@@ -22,6 +23,32 @@ final class SelectionTests: XCTestCase {
         let window = CGRect(x: -500, y: -300, width: 400, height: 200)
         XCTAssertEqual(SelectionGeometry.flip(window, height: 900),
                        CGRect(x: -500, y: 1000, width: 400, height: 200))
+    }
+
+    @MainActor
+    func testWindowAndFullDisplayUseUncroppedFilterPixels() {
+        let window = ScreenCapturer.configuration(contentSize: CGSize(width: 600.5, height: 400),
+                                                  scale: 2, region: nil, isWindow: true)
+        XCTAssertTrue(window.ignoreShadowsSingleWindow)
+        XCTAssertFalse(window.shouldBeOpaque)
+        XCTAssertEqual(window.sourceRect, .zero)
+        XCTAssertEqual(window.width, 1201)
+        XCTAssertEqual(window.height, 800)
+
+        let display = ScreenCapturer.configuration(contentSize: CGSize(width: 1920, height: 1080),
+                                                   scale: 1, region: nil, isWindow: false)
+        XCTAssertEqual(display.sourceRect, .zero)
+        XCTAssertEqual(display.width, 1920)
+        XCTAssertEqual(display.height, 1080)
+    }
+
+    @MainActor
+    func testRegionKeepsCropInPointsButSizesFramesInPixels() {
+        let region = CGRect(x: 12.5, y: 40, width: 100, height: 50.5)
+        let config = ScreenCapturer.configuration(contentSize: bounds.size, scale: 2, region: region, isWindow: false)
+        XCTAssertEqual(config.sourceRect, region)
+        XCTAssertEqual(config.width, 200)
+        XCTAssertEqual(config.height, 101)
     }
 
     @MainActor

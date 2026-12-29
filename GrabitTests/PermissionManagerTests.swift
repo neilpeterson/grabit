@@ -24,6 +24,13 @@ final class PermissionManagerTests: XCTestCase {
             coordinator.accessNeeded?(false)
             XCTAssertEqual(item.button?.title, "")
             XCTAssertEqual(item.menu?.items.map(\.title), original)
+            coordinator.recordingChanged?(.recording)
+            XCTAssertNil(item.menu?.item(withTitle: "Record GIF"))
+            coordinator.recordingChanged?(.encoding)
+            coordinator.recordingChanged?(.idle)
+            let targets = item.menu?.item(withTitle: "Record GIF")?.submenu?.items
+            XCTAssertEqual(targets?.compactMap { $0.representedObject as? CaptureMode },
+                           [.gif, .gifWindow, .gifFullScreen])
         }
     }
 

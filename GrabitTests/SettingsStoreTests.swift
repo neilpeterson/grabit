@@ -30,11 +30,15 @@ final class SettingsStoreTests: XCTestCase {
         store.value.shortcuts[.window] = Shortcut(code: UInt32(kVK_ANSI_W), modifiers: UInt32(controlKey), key: "w")
         XCTAssertEqual(SettingsStore(defaults: defaults).value, store.value)
         let upgraded = SettingsStore(defaults: defaults)
+        XCTAssertEqual(upgraded.value.theme, .system)
+        upgraded.value.theme = .dark
         XCTAssertEqual(upgraded.value.gif, GIFSettings())
         upgraded.value.gif.fps = 15
         upgraded.value.gif.duration = 8
         upgraded.value.gif.limitSize = false
         XCTAssertEqual(SettingsStore(defaults: defaults).value, upgraded.value)
+        upgraded.value.theme = .light
+        XCTAssertEqual(SettingsStore(defaults: defaults).value.theme, .light)
     }
 
     func testChangingOutputAndBorderAffectsNextImageWithoutRestart() throws {
@@ -58,6 +62,7 @@ final class SettingsStoreTests: XCTestCase {
         store.value.width = 3
         try coordinator.deliver(image, pasteboard: board)
         let data = try XCTUnwrap(board.data(forType: .png))
+        XCTAssertEqual(coordinator.lastScreenshot, data)
         XCTAssertEqual(NSBitmapImageRep(data: data)?.pixelsWide, 16)
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
 
@@ -65,6 +70,7 @@ final class SettingsStoreTests: XCTestCase {
         store.value.border = false
         try coordinator.deliver(image, pasteboard: board)
         let file = try Data(contentsOf: directory.appendingPathComponent("Sample.png"))
+        XCTAssertEqual(coordinator.lastScreenshot, file)
         XCTAssertEqual(NSBitmapImageRep(data: file)?.pixelsWide, 10)
         XCTAssertEqual(board.data(forType: .png), data)
 
