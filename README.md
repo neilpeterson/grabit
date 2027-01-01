@@ -62,7 +62,7 @@ The indicator clears on the next successful capture.
 
 Local builds default to ad-hoc signing. Changing the executable can invalidate
 the previous permission. See [Signing and packaging](#signing-and-packaging)
-to keep the same signing identity across Release builds.
+to keep the same signing identity across builds.
 
 If permission is on but Grabit keeps asking after an ad-hoc rebuild, quit
 Grabit, remove only its entry with the minus button, then use the plus
@@ -86,12 +86,13 @@ the area outside them transparent.
 
 Capture as usual. Your original is copied or saved immediately. Click **View**
 on the confirmation to inspect it without drawing, or **Edit** to start marking
-it up. From the viewer, click **Edit** to switch tools on or **Close** to leave
-the clipboard unchanged. After the four-second confirmation disappears, use
+it up. From the viewer, click **Edit** to switch tools on, or close the window
+(Esc) to leave the clipboard unchanged. After the four-second confirmation disappears, use
 **View Last Screenshot…** or **Edit Last Screenshot…** from the camera menu.
 Both work even if confirmations are off. Grabit keeps the last
 screenshot in memory until the next screenshot or quit. GIFs don't replace it.
 
+The tools are in the window's toolbar; hover over an icon to see its name.
 Drag **Arrow** from the tail to the tip. Choose **Square Blur** for a rectangle
 or **Round Blur** for an oval, then drag across the area to blur. Select **Text**
 and click where you want the annotation, type your text, then click **Add**.
@@ -102,7 +103,7 @@ its rotation handle to turn it.
 
 Use **Undo** (⌘Z) to reverse the last edit, move, or rotation. **Copy** (Return)
 puts the full-resolution edited PNG on the clipboard and closes the editor.
-**Cancel** (Esc) leaves the clipboard unchanged. Neither replaces the saved PNG.
+Esc or closing the window leaves the clipboard unchanged. Neither replaces the saved PNG.
 
 Blur is not secure redaction. The original may already be on disk or in
 clipboard history.
@@ -169,7 +170,7 @@ CODE_SIGN_IDENTITY = Apple Development
 DEVELOPMENT_TEAM = YOUR_TEAM_ID
 ```
 
-Release builds use these settings; Debug remains ad-hoc. Changing signing
+Debug and Release builds both use these settings. Changing signing
 identities may require granting Screen Recording access once more.
 
 For distribution outside the App Store, use `Developer ID Application` instead

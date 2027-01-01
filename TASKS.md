@@ -177,3 +177,10 @@ references point to SPEC.md. Check off each task as it is completed.
 
 - [x] Delete the highlighted frame range, join both ends and step through the join (FR-40)
 - [x] Repeat cuts, undo individual deletions with selection restored, and export a separate GIF (FR-40)
+
+## M10 — Interface style
+
+- [x] Shared window styling and toolbar items in `InterfaceStyle` (FR-41)
+- [x] Native toolbar for the screenshot viewer and editor (FR-42)
+- [ ] Manual: check the editor toolbar on macOS 14 or 15, where Copy uses a fallback button
+- [ ] Bring the GIF editor, capture confirmation, recording controls, selection overlay and Settings in line (FR-41)

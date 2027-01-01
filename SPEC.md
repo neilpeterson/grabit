@@ -172,13 +172,13 @@ launches. It does not change captured pixels or border colors.
   Retain only the latest screenshot PNG in memory until replaced or quit.
   Offer View and Edit on the confirmation and View Last Screenshot and Edit
   Last Screenshot in the menu, even when confirmations are disabled. View
-  opens a read-only preview with Close and an in-place switch to Edit.
+  opens a read-only preview with an in-place switch to Edit.
   Viewing does not change the clipboard or saved file. GIFs do not replace it.
 - FR-29: Drag from tail to tip for a red arrow or across a selected area for
   Gaussian blur. Allow repeated edits and undo. The editor scales the preview
   to fit but renders at original pixel dimensions with no additional border.
 - FR-30: Copy places a flattened PNG on the clipboard and closes the editor.
-  Cancel discards the edits. Neither action rewrites saved files. Blur is a
+  Esc or closing the window discards the edits. Neither action rewrites saved files. Blur is a
   visual effect, not secure redaction.
 
 ## 6. Non-functional requirements
@@ -199,6 +199,7 @@ Grabit/
   Recording/      GIFRecorder (SCStream), GIFEncoder (ImageIO), RecordingHUD
   Processing/     BorderRenderer, MarkupRenderer, TextAnnotation, GIFRecording
   Editing/        ScreenshotEditor, GIFEditor
+  Interface/      InterfaceStyle (shared window styling and toolbar items)
   Output/         ClipboardWriter, FileWriter, FilenameFormatter
   Hotkeys/        HotkeyManager
   Settings/       SettingsStore, SettingsView
@@ -240,6 +241,7 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
 7. M7: GIF cuts, white app icon, blur shapes, and text (see §11).
 8. M8: Annotation transforms and GIF recording targets (see §12).
 9. M9: Non-destructive GIF timeline deletion and repeated edits (FR-40).
+10. M10: Consistent native interface, starting with the screenshot editor (see §14).
 
 ## 10. Decisions
 
@@ -290,3 +292,13 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
   restoring its selection.
   Export a separate GIF with the original timing of retained frames and loop
   settings. Cancel leaves the original file and clipboard untouched.
+
+## 14. Interface style (M10)
+
+- FR-41 **Native look:** Use standard macOS window chrome, controls and system
+  colors around a neutral canvas. Highlight at most one action per window.
+  Avoid gradients and decoration. Shared values live in `InterfaceStyle`.
+- FR-42 **Editor toolbar:** In Edit, the window toolbar holds icon tools
+  (Arrow, Square Blur, Round Blur, Text), Undo, and Copy as the highlighted
+  action. View shows only Edit. Icon-only controls have tooltips and
+  accessibility labels. Command-Z undoes, Return copies and Esc closes.

@@ -25,9 +25,11 @@ final class ScreenshotEditor: NSObject, NSWindowDelegate {
         }
         let controller = EditorController(image: image, pasteboard: pasteboard)
         let window = NSWindow(contentViewController: controller)
-        controller.show(mode)
+        window.title = "Screenshot"
         window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
-        window.minSize = NSSize(width: 620, height: 280)
+        window.contentMinSize = NSSize(width: 620, height: 240)
+        InterfaceStyle.apply(controller.toolbar, to: window)
+        controller.show(mode)
         window.isReleasedWhenClosed = false
         window.delegate = self
         windows[window] = png
@@ -42,18 +44,67 @@ final class ScreenshotEditor: NSObject, NSWindowDelegate {
 
 private enum MarkupTool: String, CaseIterable {
     case arrow = "Arrow", square = "Square Blur", round = "Round Blur", text = "Text"
+
+    var symbol: String {
+        switch self {
+        case .arrow: "arrow.up.right"
+        case .square: "square.dashed"
+        case .round: "circle.dashed"
+        case .text: "textformat"
+        }
+    }
 }
 
-private final class EditorController: NSViewController {
+private extension NSToolbarItem.Identifier {
+    static let tools = Self("tools"), undo = Self("undo"), edit = Self("edit"), copy = Self("copy")
+}
+
+/// Handles window shortcuts directly, so they don't depend on which toolbar items are visible.
+private final class ShortcutView: NSView {
+    var onShortcut: ((NSEvent) -> Bool)?
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        onShortcut?(event) == true || super.performKeyEquivalent(with: event)
+    }
+}
+
+private final class EditorController: NSViewController, NSToolbarDelegate {
     private let pasteboard: NSPasteboard
     private let canvas: MarkupCanvas
-    private var history: [[Markup]] = []
-    private lazy var undo = NSButton(title: "Undo", target: self, action: #selector(undoEdit))
-    private lazy var tools = NSSegmentedControl(labels: MarkupTool.allCases.map(\.rawValue), trackingMode: .selectOne,
-                                               target: self, action: #selector(toolChanged(_:)))
-    private lazy var edit = NSButton(title: "Edit", target: self, action: #selector(startEditing))
-    private lazy var cancel = NSButton(title: "Cancel", target: self, action: #selector(closeEditor))
-    private lazy var copy = NSButton(title: "Copy", target: self, action: #selector(copyResult))
+    private var history: [[Markup]] = [] {
+        didSet { undo.isEnabled = !history.isEmpty }
+    }
+    private(set) lazy var toolbar: NSToolbar = {
+        // AppKit mirrors items between toolbars that share an identifier, which would
+        // put editing controls in other windows that are still read-only.
+        let toolbar = NSToolbar(identifier: "ScreenshotEditor-\(UUID().uuidString)")
+        toolbar.delegate = self
+        toolbar.centeredItemIdentifiers = [.tools, .undo]
+        return toolbar
+    }()
+    private lazy var tools: NSToolbarItemGroup = {
+        let group = NSToolbarItemGroup(
+            itemIdentifier: .tools,
+            images: MarkupTool.allCases.map {
+                NSImage(systemSymbolName: $0.symbol, accessibilityDescription: $0.rawValue) ?? NSImage()
+            },
+            selectionMode: .selectOne, labels: MarkupTool.allCases.map(\.rawValue),
+            target: self, action: #selector(toolChanged(_:)))
+        for (item, tool) in zip(group.subitems, MarkupTool.allCases) { item.toolTip = tool.rawValue }
+        group.label = "Tools"
+        group.selectedIndex = 0
+        return group
+    }()
+    private lazy var undo: NSToolbarItem = {
+        let item = NSToolbarItem.icon(.undo, symbol: "arrow.uturn.backward", label: "Undo", toolTip: "Undo (⌘Z)",
+                                      target: self, action: #selector(undoEdit))
+        item.isEnabled = false
+        return item
+    }()
+    private lazy var edit = NSToolbarItem.text(.edit, label: "Edit", toolTip: "Mark up this screenshot",
+                                               target: self, action: #selector(startEditing))
+    private lazy var copy = NSToolbarItem.text(.copy, label: "Copy", toolTip: "Copy and close (Return)",
+                                               prominent: true, target: self, action: #selector(copyResult))
 
     init(image: CGImage, pasteboard: NSPasteboard) {
         self.pasteboard = pasteboard
@@ -65,53 +116,65 @@ private final class EditorController: NSViewController {
 
     override func loadView() {
         let available = NSScreen.main?.visibleFrame.size ?? CGSize(width: 1000, height: 750)
-        view = NSView(frame: NSRect(x: 0, y: 0, width: min(980, available.width * 0.85),
-                                    height: min(720, available.height * 0.8)))
-        tools.selectedSegment = 0
-        undo.isEnabled = false
-        undo.keyEquivalent = "z"
-        undo.keyEquivalentModifierMask = .command
-        cancel.keyEquivalent = "\u{1b}"
-        copy.keyEquivalent = "\r"
-        let bar = NSStackView(views: [tools, undo, NSView(), cancel, edit, copy])
-        bar.spacing = 10
-        for child in [bar, canvas] {
-            child.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(child)
+        let root = ShortcutView(frame: NSRect(x: 0, y: 0, width: min(980, available.width * 0.85),
+                                              height: min(720, available.height * 0.8)))
+        root.onShortcut = { [weak self] in self?.handleShortcut($0) == true }
+        view = root
+        canvas.frame = root.bounds
+        canvas.autoresizingMask = [.width, .height]
+        root.addSubview(canvas)
+    }
+
+    private func handleShortcut(_ event: NSEvent) -> Bool {
+        guard view.window?.attachedSheet == nil else { return false }
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        switch (event.charactersIgnoringModifiers, modifiers) {
+        case ("z", .command): undoEdit()
+        case ("\u{1b}", []): closeEditor()
+        case ("\r", []), ("\u{3}", []): copyResult()
+        default: return false
         }
-        NSLayoutConstraint.activate([
-            bar.topAnchor.constraint(equalTo: view.topAnchor, constant: 12),
-            bar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
-            bar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
-            canvas.topAnchor.constraint(equalTo: bar.bottomAnchor, constant: 12),
-            canvas.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            canvas.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            canvas.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
+        return true
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.tools, .undo, .edit, .copy, .flexibleSpace]
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [] }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
+                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        switch id {
+        case .tools: tools
+        case .undo: undo
+        case .edit: edit
+        case .copy: copy
+        default: nil
+        }
     }
 
     func show(_ mode: ScreenshotMode) {
-        view.window?.title = "\(mode.title) Screenshot"
-        tools.isHidden = mode == .view
-        undo.isHidden = mode == .view
-        copy.isHidden = mode == .view
-        edit.isHidden = mode == .edit
-        cancel.title = mode == .view ? "Close" : "Cancel"
+        let items: [NSToolbarItem.Identifier] = mode == .view
+            ? [.flexibleSpace, .edit] : [.flexibleSpace, .tools, .undo, .flexibleSpace, .copy]
+        if toolbar.items.map(\.itemIdentifier) != items {
+            while !toolbar.items.isEmpty { toolbar.removeItem(at: 0) }
+            for (index, id) in items.enumerated() { toolbar.insertItem(withItemIdentifier: id, at: index) }
+        }
         canvas.onEdit = mode == .view ? nil : { [weak self] edits, index in
             guard let self else { return }
             let previous = self.canvas.edits
             do {
                 try self.canvas.display(edits, selecting: index)
                 self.history.append(previous)
-                self.undo.isEnabled = true
             } catch { self.presentError(error) }
         }
     }
 
     @objc private func startEditing() { show(.edit) }
 
-    @objc private func toolChanged(_ sender: NSSegmentedControl) {
-        canvas.tool = MarkupTool.allCases[sender.selectedSegment]
+    @objc private func toolChanged(_ sender: NSToolbarItemGroup) {
+        canvas.tool = MarkupTool.allCases[sender.selectedIndex]
     }
 
     @objc private func undoEdit() {
@@ -119,7 +182,6 @@ private final class EditorController: NSViewController {
         do {
             try canvas.display(previous, selecting: nil)
             history.removeLast()
-            undo.isEnabled = !history.isEmpty
         } catch { presentError(error) }
     }
 
@@ -153,7 +215,8 @@ private final class MarkupCanvas: NSView {
     private var preview: Markup? { didSet { needsDisplay = true } }
     private var pixels: CGSize { CGSize(width: image.width, height: image.height) }
     private var imageFrame: CGRect {
-        let scale = min((bounds.width - 32) / pixels.width, (bounds.height - 32) / pixels.height)
+        let inset = 2 * InterfaceStyle.canvasInset
+        let scale = min((bounds.width - inset) / pixels.width, (bounds.height - inset) / pixels.height)
         let w = pixels.width * scale, h = pixels.height * scale
         return CGRect(x: bounds.midX - w / 2, y: bounds.midY - h / 2, width: w, height: h)
     }
@@ -290,7 +353,7 @@ private final class MarkupCanvas: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.underPageBackgroundColor.setFill()
+        InterfaceStyle.canvasColor.setFill()
         bounds.fill()
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let frame = imageFrame
