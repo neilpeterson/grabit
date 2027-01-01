@@ -62,13 +62,24 @@ final class MarkupTests: XCTestCase {
         let original = try PNGEncoder.encode(stripes())
         try ClipboardWriter.writePNG(original, to: board)
         editor.open(original, mode: .view, pasteboard: board)
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "View Screenshot" })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Screenshot" && $0.isVisible })
         defer { if window.isVisible { window.close() } }
         let view = try XCTUnwrap(window.contentView)
         view.layoutSubtreeIfNeeded()
-        let bar = try XCTUnwrap(view.subviews.compactMap { $0 as? NSStackView }.first)
-        let buttons = bar.views.compactMap { $0 as? NSButton }
-        let canvas = try XCTUnwrap(view.subviews.first { $0 !== bar })
+        let canvas = try XCTUnwrap(view.subviews.first)
+        func item(_ label: String) throws -> NSToolbarItem {
+            try XCTUnwrap(window.toolbar?.items.first { $0.label == label }, "Missing \(label)")
+        }
+        func click(_ label: String) throws {
+            let item = try item(label)
+            XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item))
+        }
+        func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = []) throws {
+            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
+                timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: key,
+                charactersIgnoringModifiers: key, isARepeat: false, keyCode: 0))
+            XCTAssertTrue(window.performKeyEquivalent(with: event))
+        }
         func drag(_ offset: CGFloat, height: CGFloat = 0, from: CGFloat = -100, to: CGFloat = 100) throws {
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseDragged, .leftMouseUp] {
                 let x = canvas.bounds.midX + (type == .leftMouseDown ? from : to)
@@ -83,43 +94,80 @@ final class MarkupTests: XCTestCase {
                 }
             }
         }
-        let undo = try XCTUnwrap(buttons.first { $0.title == "Undo" })
+        XCTAssertFalse(window.toolbar?.items.contains { ["Tools", "Undo", "Copy"].contains($0.label) } ?? true)
         try drag(0)
-        XCTAssertFalse(undo.isEnabled)
+        try press("\r")
+        XCTAssertTrue(window.isVisible)
         XCTAssertEqual(board.data(forType: .png), original)
-        try XCTUnwrap(buttons.first { $0.title == "Edit" }).performClick(nil)
-        XCTAssertEqual(window.title, "Edit Screenshot")
+        try click("Edit")
+        XCTAssertFalse(window.toolbar?.items.contains { $0.label == "Edit" } ?? true)
+        let undo = try item("Undo")
+        XCTAssertFalse(undo.isEnabled, "Dragging in View must not edit")
         view.layoutSubtreeIfNeeded()
         try drag(60)
-        undo.performClick(nil)
+        try press("z", .command)
         XCTAssertFalse(undo.isEnabled)
         try drag(0)
         XCTAssertTrue(undo.isEnabled)
-        let tools = try XCTUnwrap(bar.views.compactMap { $0 as? NSSegmentedControl }.first)
-        let round = try XCTUnwrap((0..<tools.segmentCount).first { tools.label(forSegment: $0)?.contains("Round") == true })
-        tools.selectedSegment = round
-        XCTAssertTrue(tools.sendAction(tools.action, to: tools.target))
+        let tools = try XCTUnwrap(try item("Tools") as? NSToolbarItemGroup)
+        XCTAssertTrue(tools.subitems.allSatisfy { !$0.label.isEmpty && $0.toolTip != nil && $0.image != nil })
+        tools.selectedIndex = try XCTUnwrap(tools.subitems.firstIndex { $0.label == "Round Blur" })
+        try click("Tools")
         try drag(-50, height: 100)
-        undo.performClick(nil)
+        try click("Undo")
         XCTAssertTrue(undo.isEnabled, "Undoing the blur should preserve the arrow")
         try drag(0, height: 75, from: 0, to: 0)
-        undo.performClick(nil)
+        try click("Undo")
         XCTAssertTrue(undo.isEnabled, "Undoing a move should restore the original arrow")
         try drag(0, height: 75, from: 0, to: 0)
         // Swing the rotation handle from above the midpoint to its right.
         try drag(75 + 28, height: -28, from: 0, to: 28)
         XCTAssertEqual(board.data(forType: .png), original)
-        try XCTUnwrap(buttons.first { $0.title == "Copy" }).performClick(nil)
+        try press("\r")
         let data = try XCTUnwrap(board.data(forType: .png))
         let rep = try XCTUnwrap(NSBitmapImageRep(data: data))
         XCTAssertEqual(rep.pixelsWide, 120)
         XCTAssertEqual(rep.pixelsHigh, 80)
         let center = try XCTUnwrap(rep.colorAt(x: 54, y: 40)?.usingColorSpace(.sRGB))
         XCTAssertLessThan(center.redComponent, 0.05, "Moving an arrow must restore the original stripe")
-        let scale = min((canvas.bounds.width - 32) / 120, (canvas.bounds.height - 32) / 80)
+        let scale = min((canvas.bounds.width - 48) / 120, (canvas.bounds.height - 48) / 80)
         let moved = try XCTUnwrap(rep.colorAt(x: 60, y: Int(40 - 125 / scale))?.usingColorSpace(.sRGB))
         XCTAssertGreaterThan(moved.redComponent, 0.8)
         XCTAssertLessThan(moved.greenComponent, 0.3)
         XCTAssertFalse(window.isVisible)
+    }
+
+    @MainActor
+    func testEscapeClosesEditorWithoutCopying() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let original = try PNGEncoder.encode(stripes())
+        try ClipboardWriter.writePNG(original, to: board)
+        let changeCount = board.changeCount
+        let editor = ScreenshotEditor()
+        editor.open(original, pasteboard: board)
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Screenshot" && $0.isVisible })
+        defer { if window.isVisible { window.close() } }
+        let escape = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
+            charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53))
+        window.sendEvent(escape)
+        XCTAssertFalse(window.isVisible)
+        XCTAssertEqual(board.changeCount, changeCount)
+    }
+
+    @MainActor
+    func testOpeningEditorLeavesOtherViewersReadOnly() throws {
+        let editor = ScreenshotEditor()
+        let png = try PNGEncoder.encode(stripes())
+        editor.open(png, mode: .view)
+        let viewer = try XCTUnwrap(NSApp.windows.first { $0.title == "Screenshot" && $0.isVisible })
+        defer { viewer.close() }
+        // Trailing bytes make this a different screenshot, so it gets its own window.
+        editor.open(png + Data([0]), mode: .edit)
+        let second = try XCTUnwrap(NSApp.windows.first { $0.title == "Screenshot" && $0.isVisible && $0 !== viewer })
+        defer { second.close() }
+        XCTAssertEqual(viewer.toolbar?.items.map(\.label).filter { !$0.isEmpty }, ["Edit"])
+        XCTAssertTrue(second.toolbar?.items.contains { $0.label == "Copy" } == true)
     }
 }
