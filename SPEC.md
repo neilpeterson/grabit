@@ -199,10 +199,10 @@ Grabit/
   Recording/      GIFRecorder (SCStream), GIFEncoder (ImageIO), RecordingHUD
   Processing/     BorderRenderer, MarkupRenderer, TextAnnotation, GIFRecording
   Editing/        ScreenshotEditor, GIFEditor
-  Interface/      InterfaceStyle (shared window styling and toolbar items)
+  Interface/      InterfaceStyle (shared window styling and toolbar items), HUD
   Output/         ClipboardWriter, FileWriter, FilenameFormatter
   Hotkeys/        HotkeyManager
-  Settings/       SettingsStore, SettingsView
+  Settings/       SettingsStore, SettingsView, SettingsWindow
   Permissions/    PermissionManager
 GrabitTests/      Unit tests (BorderRenderer, FilenameFormatter, GIFEncoder, SettingsStore)
 ```
@@ -241,7 +241,7 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
 7. M7: GIF cuts, white app icon, blur shapes, and text (see §11).
 8. M8: Annotation transforms and GIF recording targets (see §12).
 9. M9: Non-destructive GIF timeline deletion and repeated edits (FR-40).
-10. M10: Consistent native interface, starting with the screenshot editor (see §14).
+10. M10: Consistent native interface across all screens (see §14).
 
 ## 10. Decisions
 
@@ -285,13 +285,13 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
 
 ## 13. GIF timeline editing (M9)
 
-- FR-40: Highlight the frames to remove in blue and identify which frames
+- FR-40: Highlight the frames to remove in the accent color and identify which frames
   will meet after a middle cut. Delete Selection removes the range inclusively,
   joining the surrounding frames without gaps or changes to image pixels.
   Step through the join, repeat cuts, and undo one deletion at a time,
   restoring its selection.
   Export a separate GIF with the original timing of retained frames and loop
-  settings. Cancel leaves the original file and clipboard untouched.
+  settings. Esc or closing the window leaves the original file and clipboard untouched.
 
 ## 14. Interface style (M10)
 
@@ -302,3 +302,14 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
   (Arrow, Square Blur, Round Blur, Text), Undo, and Copy as the highlighted
   action. View shows only Edit. Icon-only controls have tooltips and
   accessibility labels. Command-Z undoes, Return copies and Esc closes.
+- FR-43 **GIF editor:** Match the screenshot editor: Undo and a highlighted
+  Export in the toolbar, with the frame controls and timeline below the canvas.
+  Delete removes the selection, Command-Z undoes, Return exports and Esc closes.
+- FR-44 **Floating controls:** The capture confirmation and Stop Recording share
+  one translucent style and size to fit their content. The confirmation
+  includes a small preview of the capture.
+- FR-45 **Selection overlay:** Outline the selection in the accent color,
+  outside the captured area. Show region dimensions in a rounded label and
+  tint the highlighted window.
+- FR-46 **Settings:** Use standard toolbar tabs in a window that fits each pane,
+  with help text below its group and errors marked with an icon.

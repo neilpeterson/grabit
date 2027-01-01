@@ -128,13 +128,13 @@ the URL points to a temporary file, not your screenshots folder.
 
 Click **Edit** on the recording confirmation or choose **Edit Last GIF…**.
 Drag the timeline handles around the mistake. **Delete Selection** removes
-the frames highlighted in blue, including both endpoints, and joins the remaining
+the highlighted frames, including both endpoints, and joins the remaining
 parts without a pause. Use the previous and next frame buttons to inspect
 the join. At least one frame must remain.
 
-Repeat to remove more mistakes or use **Undo** (⌘Z). **Export GIF** sends the result
+Repeat to remove more mistakes or use **Undo** (⌘Z). **Export** (Return) sends the result
 to your configured destinations without overwriting the original file.
-**Cancel** discards the edits. **Edit Last GIF…** reopens the original recording.
+Esc or closing the window discards the edits. **Edit Last GIF…** reopens the original recording.
 
 ## Settings
 

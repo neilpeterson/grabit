@@ -171,18 +171,31 @@ private final class SelectionView: NSView {
         bounds.fill(using: .copy)
         guard let selection, !selection.isEmpty else { return }
         // Fully transparent panel pixels can pass clicks to the underlying app.
-        NSColor.white.withAlphaComponent(0.02).setFill()
+        let picking = overlay?.picker != nil
+        (picking ? NSColor.controlAccentColor.withAlphaComponent(0.15) : NSColor.white.withAlphaComponent(0.02)).setFill()
         selection.fill(using: .copy)
+        // Stroke outside the selection so the outline doesn't cover what will be captured.
+        let outline = NSBezierPath(rect: selection.insetBy(dx: -1, dy: -1))
+        outline.lineWidth = 2
         NSColor.controlAccentColor.setStroke()
-        NSBezierPath(rect: selection).stroke()
-        guard overlay?.picker == nil else { return }
+        outline.stroke()
+        if !picking { drawSize(of: selection) }
+    }
+
+    private func drawSize(of selection: CGRect) {
         let scale = screen.backingScaleFactor
         let label = NSAttributedString(
-            string: " \(Int(selection.width * scale)) × \(Int(selection.height * scale)) px ",
-            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium),
-                         .foregroundColor: NSColor.white, .backgroundColor: NSColor.black]
+            string: "\(Int(selection.width * scale)) × \(Int(selection.height * scale)) px",
+            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
+                         .foregroundColor: NSColor.white]
         )
-        label.draw(at: CGPoint(x: min(selection.minX, bounds.width - label.size().width),
-                               y: max(0, selection.minY - label.size().height - 4)))
+        let text = label.size()
+        let size = CGSize(width: ceil(text.width) + 16, height: ceil(text.height) + 8)
+        let origin = CGPoint(x: min(max(0, selection.midX - size.width / 2), bounds.width - size.width),
+                             y: max(0, selection.minY - size.height - 8))
+        NSColor.black.withAlphaComponent(0.75).setFill()
+        NSBezierPath(roundedRect: CGRect(origin: origin, size: size), xRadius: InterfaceStyle.smallRadius,
+                     yRadius: InterfaceStyle.smallRadius).fill()
+        label.draw(at: CGPoint(x: origin.x + 8, y: origin.y + 4))
     }
 }

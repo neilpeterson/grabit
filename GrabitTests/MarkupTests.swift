@@ -31,13 +31,20 @@ final class MarkupTests: XCTestCase {
     }
 
     @MainActor
+    private func visibleButtons() -> [NSButton] {
+        func buttons(in view: NSView) -> [NSButton] {
+            view.subviews.flatMap { ($0 as? NSButton).map { [$0] } ?? buttons(in: $0) }
+        }
+        return NSApp.windows.filter(\.isVisible).compactMap(\.contentView).flatMap(buttons)
+    }
+
+    @MainActor
     func testConfirmationOffersViewAndEditWithoutOpeningAutomatically() throws {
         guard !NSScreen.screens.isEmpty else { throw XCTSkip("Requires a display") }
         var clicked: ScreenshotMode?
         CaptureFeedback.show(.clipboard) { clicked = $0 }
         defer { CaptureFeedback.dismiss() }
-        let buttons = NSApp.windows.filter(\.isVisible).flatMap { $0.contentView?.subviews ?? [] }
-            .compactMap { $0 as? NSButton }
+        let buttons = visibleButtons()
         let edit = try XCTUnwrap(buttons.first { $0.title == "Edit" })
         XCTAssertNil(clicked)
         try XCTUnwrap(buttons.first { $0.title == "View" }).performClick(nil)
@@ -47,8 +54,7 @@ final class MarkupTests: XCTestCase {
 
         var openedGIF = false
         CaptureFeedback.showGIF(.both) { openedGIF = true }
-        let gifButtons = NSApp.windows.filter(\.isVisible).flatMap { $0.contentView?.subviews ?? [] }
-            .compactMap { $0 as? NSButton }
+        let gifButtons = visibleButtons()
         XCTAssertFalse(gifButtons.contains { $0.title == "View" })
         try XCTUnwrap(gifButtons.first { $0.title == "Edit" }).performClick(nil)
         XCTAssertTrue(openedGIF)

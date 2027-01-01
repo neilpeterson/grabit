@@ -172,10 +172,9 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     @objc private func showSettings() {
         if settingsWindow == nil {
-            let view = SettingsView(store: settings, hotkeys: hotkeys)
-            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = "Grabit Settings"
+            let window = NSWindow(contentViewController: SettingsTabs(store: settings, hotkeys: hotkeys))
             window.styleMask = [.titled, .closable, .miniaturizable]
+            window.toolbarStyle = .preference
             window.isReleasedWhenClosed = false
             window.center()
             settingsWindow = window
