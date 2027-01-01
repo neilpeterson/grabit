@@ -88,7 +88,15 @@ final class GIFEditorTests: XCTestCase {
             try await mouse(.leftMouseDragged, to, y)
             try await mouse(.leftMouseUp, to, y)
         }
-        // Select frames 1-5, join the handles on frame 5, then move both back to frame 3.
+        func pressLeftArrow() async throws {
+            let key = String(UnicodeScalar(UInt16(NSLeftArrowFunctionKey))!)
+            window.sendEvent(try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: 123)))
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        // Select frames 1-5, join the handles on frame 5, then move both back to frame 3:
+        // one frame with the arrow key and one with the grip.
         try await drag(from: handle(0, last: true), to: handle(4, last: true), y: track)
         for clicks in 1...2 {
             try await mouse(.leftMouseDown, handle(4, last: true), track, clicks: clicks)
@@ -96,7 +104,8 @@ final class GIFEditorTests: XCTestCase {
         }
         try await Task.sleep(for: .milliseconds(100))
         let center = InterfaceStyle.spacing + 14
-        try await drag(from: center + 4 * step, to: center + 2 * step, y: grip)
+        try await pressLeftArrow()
+        try await drag(from: center + 3 * step, to: center + 2 * step, y: grip)
         try await pressWhenReady("\u{7f}", in: window)
         try await pressWhenReady("\r", in: window)
         try await waitUntilClosed(window)

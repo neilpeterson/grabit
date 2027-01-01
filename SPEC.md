@@ -336,3 +336,4 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
 - FR-51 **Move together:** While the handles are together, show a grip below them
   that moves both, by dragging or with the arrow keys. Each handle can still be
   dragged by itself to widen the selection.
+  Show a focus ring only when a handle is reached with Tab, not after a click.
