@@ -3,6 +3,15 @@ import XCTest
 @testable import Grabit
 
 final class MarkupTests: XCTestCase {
+    @MainActor
+    private func makeHistory(_ images: [Data]) throws -> ScreenshotHistory {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        let history = ScreenshotHistory(directory: directory) { 10 }
+        for image in images { try history.add(image) }
+        return history
+    }
+
     private func stripes() throws -> CGImage {
         let context = try XCTUnwrap(CGContext(data: nil, width: 120, height: 80, bitsPerComponent: 8,
                                              bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -39,18 +48,17 @@ final class MarkupTests: XCTestCase {
     }
 
     @MainActor
-    func testConfirmationOffersViewAndEditWithoutOpeningAutomatically() throws {
+    func testConfirmationOffersEditWithoutOpeningAutomatically() throws {
         guard !NSScreen.screens.isEmpty else { throw XCTSkip("Requires a display") }
-        var clicked: ScreenshotMode?
-        CaptureFeedback.show(.clipboard) { clicked = $0 }
+        var clicked = false
+        CaptureFeedback.show(.clipboard) { clicked = true }
         defer { CaptureFeedback.dismiss() }
         let buttons = visibleButtons()
         let edit = try XCTUnwrap(buttons.first { $0.title == "Edit" })
-        XCTAssertNil(clicked)
-        try XCTUnwrap(buttons.first { $0.title == "View" }).performClick(nil)
-        XCTAssertEqual(clicked, .view)
+        XCTAssertFalse(buttons.contains { $0.title == "View" })
+        XCTAssertFalse(clicked)
         edit.performClick(nil)
-        XCTAssertEqual(clicked, .edit)
+        XCTAssertTrue(clicked)
 
         var openedGIF = false
         CaptureFeedback.showGIF(.both) { openedGIF = true }
@@ -61,13 +69,15 @@ final class MarkupTests: XCTestCase {
     }
 
     @MainActor
-    func testReadOnlyViewCanSwitchToEditingAndCopyAtOriginalSize() throws {
+    func testEditsAndCopiesAtOriginalSize() throws {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
-        let editor = ScreenshotEditor()
         let original = try PNGEncoder.encode(stripes())
         try ClipboardWriter.writePNG(original, to: board)
-        editor.open(original, mode: .view, pasteboard: board)
+        let changeCount = board.changeCount
+        let editor = ScreenshotEditor(history: try makeHistory([original]), pasteboard: board)
+        editor.open()
+        XCTAssertEqual(board.changeCount, changeCount, "Opening must not touch the clipboard")
         let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Screenshot" && $0.isVisible })
         defer { if window.isVisible { window.close() } }
         let view = try XCTUnwrap(window.contentView)
@@ -100,15 +110,8 @@ final class MarkupTests: XCTestCase {
                 }
             }
         }
-        XCTAssertFalse(window.toolbar?.items.contains { ["Tools", "Undo", "Copy"].contains($0.label) } ?? true)
-        try drag(0)
-        try press("\r")
-        XCTAssertTrue(window.isVisible)
-        XCTAssertEqual(board.data(forType: .png), original)
-        try click("Edit")
-        XCTAssertFalse(window.toolbar?.items.contains { $0.label == "Edit" } ?? true)
         let undo = try item("Undo")
-        XCTAssertFalse(undo.isEnabled, "Dragging in View must not edit")
+        XCTAssertFalse(undo.isEnabled)
         view.layoutSubtreeIfNeeded()
         try drag(60)
         try press("z", .command)
@@ -150,8 +153,8 @@ final class MarkupTests: XCTestCase {
         let original = try PNGEncoder.encode(stripes())
         try ClipboardWriter.writePNG(original, to: board)
         let changeCount = board.changeCount
-        let editor = ScreenshotEditor()
-        editor.open(original, pasteboard: board)
+        let editor = ScreenshotEditor(history: try makeHistory([original]), pasteboard: board)
+        editor.open()
         let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Screenshot" && $0.isVisible })
         defer { if window.isVisible { window.close() } }
         let escape = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
@@ -163,17 +166,74 @@ final class MarkupTests: XCTestCase {
     }
 
     @MainActor
-    func testOpeningEditorLeavesOtherViewersReadOnly() throws {
-        let editor = ScreenshotEditor()
-        let png = try PNGEncoder.encode(stripes())
-        editor.open(png, mode: .view)
-        let viewer = try XCTUnwrap(NSApp.windows.first { $0.title == "Screenshot" && $0.isVisible })
-        defer { viewer.close() }
-        // Trailing bytes make this a different screenshot, so it gets its own window.
-        editor.open(png + Data([0]), mode: .edit)
-        let second = try XCTUnwrap(NSApp.windows.first { $0.title == "Screenshot" && $0.isVisible && $0 !== viewer })
-        defer { second.close() }
-        XCTAssertEqual(viewer.toolbar?.items.map(\.label).filter { !$0.isEmpty }, ["Edit"])
-        XCTAssertTrue(second.toolbar?.items.contains { $0.label == "Copy" } == true)
+    func testArrowKeysAndThumbnailsMoveBetweenScreenshotsAndKeepEdits() throws {
+        func solid(_ width: Int) throws -> Data {
+            let context = try XCTUnwrap(CGContext(data: nil, width: width, height: 80, bitsPerComponent: 8, bytesPerRow: 0,
+                                                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            return try PNGEncoder.encode(XCTUnwrap(context.makeImage()))
+        }
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let history = try makeHistory([solid(100), solid(110), solid(120)])
+        let editor = ScreenshotEditor(history: history, pasteboard: board)
+        editor.open()
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Screenshot" && $0.isVisible })
+        defer { if window.isVisible { window.close() } }
+        let view = try XCTUnwrap(window.contentView)
+        view.layoutSubtreeIfNeeded()
+        func thumbnails(in view: NSView) -> [ThumbnailButton] {
+            view.subviews.flatMap { ($0 as? ThumbnailButton).map { [$0] } ?? thumbnails(in: $0) }
+        }
+        func current() -> Int? { thumbnails(in: view).firstIndex(where: \.isCurrent) }
+        func press(_ key: Int) throws {
+            let text = String(UnicodeScalar(UInt16(key))!)
+            // Real arrow keys carry these flags.
+            window.sendEvent(try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero,
+                modifierFlags: [.function, .numericPad], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: key == NSLeftArrowFunctionKey ? 123 : 124)))
+        }
+        let undo = try XCTUnwrap(window.toolbar?.items.first { $0.label == "Undo" })
+        XCTAssertEqual(current(), 2, "Opens on the latest")
+        try press(NSRightArrowFunctionKey)
+        XCTAssertEqual(current(), 2, "Stops at the newest")
+
+        let canvas = try XCTUnwrap(view.subviews.first)
+        for (type, offset) in [(NSEvent.EventType.leftMouseDown, -100.0), (.leftMouseDragged, 100), (.leftMouseUp, 100)] {
+            let point = canvas.convert(CGPoint(x: canvas.bounds.midX + offset, y: canvas.bounds.midY), to: nil)
+            let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            switch type {
+            case .leftMouseDown: canvas.mouseDown(with: event)
+            case .leftMouseDragged: canvas.mouseDragged(with: event)
+            default: canvas.mouseUp(with: event)
+            }
+        }
+        XCTAssertTrue(undo.isEnabled)
+        try press(NSLeftArrowFunctionKey)
+        XCTAssertEqual(current(), 1)
+        XCTAssertFalse(undo.isEnabled, "Undo belongs to the screenshot that was edited")
+        thumbnails(in: view)[0].performClick(nil)
+        XCTAssertEqual(current(), 0)
+        try press(NSLeftArrowFunctionKey)
+        XCTAssertEqual(current(), 0, "Stops at the oldest")
+
+        try history.add(solid(130))
+        XCTAssertEqual(thumbnails(in: view).count, 4)
+        XCTAssertEqual(current(), 0, "A new capture must not change what is being edited")
+
+        thumbnails(in: view)[2].performClick(nil)
+        XCTAssertTrue(undo.isEnabled, "Edits are kept while the window is open")
+        let copy = try XCTUnwrap(window.toolbar?.items.first { $0.label == "Copy" })
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(copy.action), to: copy.target, from: copy))
+        let rep = try XCTUnwrap(NSBitmapImageRep(data: XCTUnwrap(board.data(forType: .png))))
+        XCTAssertEqual(rep.pixelsWide, 120)
+        XCTAssertGreaterThan(try XCTUnwrap(rep.colorAt(x: 60, y: 40)).alphaComponent, 0.5, "The arrow is copied")
+        XCTAssertFalse(window.isVisible)
+
+        editor.open()
+        let reopened = try XCTUnwrap(NSApp.windows.first { $0.title == "Screenshot" && $0.isVisible })
+        try history.removeAll()
+        XCTAssertFalse(reopened.isVisible, "Clearing closes the editor")
     }
 }

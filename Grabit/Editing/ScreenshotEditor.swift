@@ -1,45 +1,52 @@
 import AppKit
 import ImageIO
 
-enum ScreenshotMode: CaseIterable {
-    case view, edit
-
-    var title: String { self == .view ? "View" : "Edit" }
-}
-
+/// One window for looking at, marking up and moving between recent screenshots.
 @MainActor
 final class ScreenshotEditor: NSObject, NSWindowDelegate {
-    private var windows: [NSWindow: Data] = [:]
+    private let history: ScreenshotHistory
+    private let pasteboard: NSPasteboard
+    private var window: NSWindow?
+    private var controller: EditorController? { window?.contentViewController as? EditorController }
 
-    func open(_ png: Data, mode: ScreenshotMode = .edit, pasteboard: NSPasteboard = .general) {
+    init(history: ScreenshotHistory, pasteboard: NSPasteboard = .general) {
+        self.history = history
+        self.pasteboard = pasteboard
+        super.init()
+        history.onChange = { [weak self] in self?.historyChanged() }
+    }
+
+    /// Show the latest screenshot, keeping any edits in progress on the others.
+    func open() {
+        guard let latest = history.items.last else { return }
         NSApp.activate(ignoringOtherApps: true)
-        if let existing = windows.first(where: { $0.value == png })?.key {
-            (existing.contentViewController as? EditorController)?.show(mode)
-            existing.makeKeyAndOrderFront(nil)
+        if let controller {
+            controller.select(latest)
+            window?.makeKeyAndOrderFront(nil)
             return
         }
-        guard let source = CGImageSourceCreateWithData(png as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-            NSAlert(error: GrabitError.imageProcessingFailed("couldn't open the screenshot")).runModal()
-            return
-        }
-        let controller = EditorController(image: image, pasteboard: pasteboard)
+        let controller = EditorController(history: history, pasteboard: pasteboard)
         let window = NSWindow(contentViewController: controller)
         window.title = "Screenshot"
         window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
-        window.contentMinSize = NSSize(width: 620, height: 240)
+        window.contentMinSize = NSSize(width: 680, height: 320)
         InterfaceStyle.apply(controller.toolbar, to: window)
-        controller.show(mode)
         window.isReleasedWhenClosed = false
         window.delegate = self
-        windows[window] = png
+        self.window = window
+        guard controller.select(latest) else {
+            self.window = nil
+            return
+        }
         window.center()
         window.makeKeyAndOrderFront(nil)
     }
 
-    func windowWillClose(_ notification: Notification) {
-        if let window = notification.object as? NSWindow { windows[window] = nil }
+    private func historyChanged() {
+        if history.items.isEmpty { window?.close() } else { controller?.refresh() }
     }
+
+    func windowWillClose(_ notification: Notification) { window = nil }
 }
 
 private enum MarkupTool: String, CaseIterable {
@@ -56,28 +63,37 @@ private enum MarkupTool: String, CaseIterable {
 }
 
 private extension NSToolbarItem.Identifier {
-    static let tools = Self("tools"), undo = Self("undo"), edit = Self("edit"), copy = Self("copy")
+    static let tools = Self("tools"), undo = Self("undo"), copy = Self("copy")
 }
 
-/// Handles window shortcuts directly, so they don't depend on which toolbar items are visible.
+/// Handles window shortcuts directly, so they work wherever the keyboard focus is.
 private final class ShortcutView: NSView {
     var onShortcut: ((NSEvent) -> Bool)?
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         onShortcut?(event) == true || super.performKeyEquivalent(with: event)
     }
+
+    // Arrow keys aren't key equivalents; they arrive here from the canvas.
+    override func keyDown(with event: NSEvent) {
+        if onShortcut?(event) != true { super.keyDown(with: event) }
+    }
 }
 
 private final class EditorController: NSViewController, NSToolbarDelegate {
     private let pasteboard: NSPasteboard
-    private let canvas: MarkupCanvas
-    private var history: [[Markup]] = [] {
-        didSet { undo.isEnabled = !history.isEmpty }
+    private let screenshots: ScreenshotHistory
+    private let canvas = MarkupCanvas()
+    private let strip = ScreenshotStrip()
+    private lazy var stripHeight = strip.heightAnchor.constraint(equalToConstant: 0)
+    private var current: ScreenshotHistory.Item?
+    /// Earlier states of each screenshot's edits, kept until the window closes. The last is the latest.
+    private var states: [ScreenshotHistory.Item: [[Markup]]] = [:] {
+        didSet { undo.isEnabled = current.flatMap { states[$0] }?.isEmpty == false }
     }
+    private var edits: [ScreenshotHistory.Item: [Markup]] = [:]
     private(set) lazy var toolbar: NSToolbar = {
-        // AppKit mirrors items between toolbars that share an identifier, which would
-        // put editing controls in other windows that are still read-only.
-        let toolbar = NSToolbar(identifier: "ScreenshotEditor-\(UUID().uuidString)")
+        let toolbar = NSToolbar(identifier: "ScreenshotEditor")
         toolbar.delegate = self
         toolbar.centeredItemIdentifiers = [.tools, .undo]
         return toolbar
@@ -101,14 +117,12 @@ private final class EditorController: NSViewController, NSToolbarDelegate {
         item.isEnabled = false
         return item
     }()
-    private lazy var edit = NSToolbarItem.text(.edit, label: "Edit", toolTip: "Mark up this screenshot",
-                                               target: self, action: #selector(startEditing))
     private lazy var copy = NSToolbarItem.text(.copy, label: "Copy", toolTip: "Copy and close (Return)",
                                                prominent: true, target: self, action: #selector(copyResult))
 
-    init(image: CGImage, pasteboard: NSPasteboard) {
+    init(history: ScreenshotHistory, pasteboard: NSPasteboard) {
+        screenshots = history
         self.pasteboard = pasteboard
-        canvas = MarkupCanvas(image: image)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -120,14 +134,86 @@ private final class EditorController: NSViewController, NSToolbarDelegate {
                                               height: min(720, available.height * 0.8)))
         root.onShortcut = { [weak self] in self?.handleShortcut($0) == true }
         view = root
-        canvas.frame = root.bounds
-        canvas.autoresizingMask = [.width, .height]
-        root.addSubview(canvas)
+        for child in [canvas, strip] {
+            child.translatesAutoresizingMaskIntoConstraints = false
+            root.addSubview(child)
+        }
+        strip.clipsToBounds = true
+        NSLayoutConstraint.activate([
+            canvas.topAnchor.constraint(equalTo: root.topAnchor),
+            canvas.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            canvas.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            canvas.bottomAnchor.constraint(equalTo: strip.topAnchor),
+            strip.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            strip.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            strip.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            stripHeight
+        ])
+        strip.onSelect = { [weak self] in self?.select($0) }
+        canvas.onEdit = { [weak self] edits, index in
+            guard let self, let current else { return }
+            let previous = canvas.edits
+            do {
+                try canvas.display(edits, selecting: index)
+                self.edits[current] = edits
+                states[current, default: []].append(previous)
+            } catch { presentError(error) }
+        }
+    }
+
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        view.window?.makeFirstResponder(canvas)
+    }
+
+    @discardableResult
+    func select(_ item: ScreenshotHistory.Item) -> Bool {
+        loadViewIfNeeded()
+        if item != current {
+            guard let source = CGImageSourceCreateWithURL(item.url as CFURL, nil),
+                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+                NSAlert(error: GrabitError.imageProcessingFailed("couldn't open the screenshot")).runModal()
+                return false
+            }
+            do { try canvas.load(image, edits: edits[item] ?? []) }
+            catch {
+                presentError(error)
+                return false
+            }
+            current = item
+            undo.isEnabled = states[item]?.isEmpty == false
+            view.window?.subtitle = item.date.formatted(date: .abbreviated, time: .shortened)
+        }
+        refresh()
+        return true
+    }
+
+    func refresh() {
+        let items = screenshots.items
+        stripHeight.constant = items.count > 1 ? ScreenshotStrip.height : 0
+        strip.isHidden = items.count < 2
+        strip.show(items, selected: current)
+    }
+
+    private func move(by offset: Int) {
+        let items = screenshots.items
+        // The current screenshot can drop out of the list when newer ones replace it.
+        let index = current.flatMap(items.firstIndex).map { $0 + offset } ?? 0
+        if items.indices.contains(index) { select(items[index]) }
     }
 
     private func handleShortcut(_ event: NSEvent) -> Bool {
         guard view.window?.attachedSheet == nil else { return false }
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        switch (event.specialKey, modifiers) {
+        case (.leftArrow, []):
+            move(by: -1)
+            return true
+        case (.rightArrow, []):
+            move(by: 1)
+            return true
+        default: break
+        }
         switch (event.charactersIgnoringModifiers, modifiers) {
         case ("z", .command): undoEdit()
         case ("\u{1b}", []): closeEditor()
@@ -138,67 +224,50 @@ private final class EditorController: NSViewController, NSToolbarDelegate {
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.tools, .undo, .edit, .copy, .flexibleSpace]
+        [.flexibleSpace, .tools, .undo, .copy]
     }
 
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [] }
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.flexibleSpace, .tools, .undo, .flexibleSpace, .copy]
+    }
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
                  willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
         switch id {
         case .tools: tools
         case .undo: undo
-        case .edit: edit
         case .copy: copy
         default: nil
         }
     }
-
-    func show(_ mode: ScreenshotMode) {
-        let items: [NSToolbarItem.Identifier] = mode == .view
-            ? [.flexibleSpace, .edit] : [.flexibleSpace, .tools, .undo, .flexibleSpace, .copy]
-        if toolbar.items.map(\.itemIdentifier) != items {
-            while !toolbar.items.isEmpty { toolbar.removeItem(at: 0) }
-            for (index, id) in items.enumerated() { toolbar.insertItem(withItemIdentifier: id, at: index) }
-        }
-        canvas.onEdit = mode == .view ? nil : { [weak self] edits, index in
-            guard let self else { return }
-            let previous = self.canvas.edits
-            do {
-                try self.canvas.display(edits, selecting: index)
-                self.history.append(previous)
-            } catch { self.presentError(error) }
-        }
-    }
-
-    @objc private func startEditing() { show(.edit) }
 
     @objc private func toolChanged(_ sender: NSToolbarItemGroup) {
         canvas.tool = MarkupTool.allCases[sender.selectedIndex]
     }
 
     @objc private func undoEdit() {
-        guard canvas.onEdit != nil, let previous = history.last else { return }
+        guard let current, let previous = states[current]?.last else { return }
         do {
             try canvas.display(previous, selecting: nil)
-            history.removeLast()
+            edits[current] = previous
+            states[current]?.removeLast()
         } catch { presentError(error) }
     }
 
     @objc private func closeEditor() { view.window?.close() }
 
     @objc private func copyResult() {
-        guard canvas.onEdit != nil else { return }
+        guard let image = canvas.image else { return }
         do {
-            try ClipboardWriter.writePNG(PNGEncoder.encode(canvas.image), to: pasteboard)
+            try ClipboardWriter.writePNG(PNGEncoder.encode(image), to: pasteboard)
             closeEditor()
         } catch { presentError(error) }
     }
 }
 
 private final class MarkupCanvas: NSView {
-    private let original: CGImage
-    private(set) var image: CGImage
+    private var original: CGImage?
+    private(set) var image: CGImage?
     private(set) var edits: [Markup] = []
     var tool: MarkupTool = .arrow {
         didSet { resetGesture() }
@@ -213,7 +282,7 @@ private final class MarkupCanvas: NSView {
     private var gesture: (kind: Gesture, start: CGPoint)?
     private var backdrop: CGImage?
     private var preview: Markup? { didSet { needsDisplay = true } }
-    private var pixels: CGSize { CGSize(width: image.width, height: image.height) }
+    private var pixels: CGSize { image.map { CGSize(width: $0.width, height: $0.height) } ?? CGSize(width: 1, height: 1) }
     private var imageFrame: CGRect {
         let inset = 2 * InterfaceStyle.canvasInset
         let scale = min((bounds.width - inset) / pixels.width, (bounds.height - inset) / pixels.height)
@@ -221,15 +290,18 @@ private final class MarkupCanvas: NSView {
         return CGRect(x: bounds.midX - w / 2, y: bounds.midY - h / 2, width: w, height: h)
     }
 
-    init(image: CGImage) {
+    override var acceptsFirstResponder: Bool { true }
+
+    func load(_ image: CGImage, edits: [Markup]) throws {
+        let rendered = try MarkupRenderer.render(image, edits: edits)
         original = image
-        self.image = image
-        super.init(frame: .zero)
+        self.image = rendered
+        self.edits = edits
+        resetGesture()
     }
 
-    required init?(coder: NSCoder) { nil }
-
     func display(_ edits: [Markup], selecting index: Int?) throws {
+        guard let original else { return }
         image = try MarkupRenderer.render(original, edits: edits)
         self.edits = edits
         resetGesture(selecting: index)
@@ -321,7 +393,7 @@ private final class MarkupCanvas: NSView {
                              in: pixels)
             // Remove the old mark once, not on every mouse event. As when creating
             // a blur, preview its mask and recompute the actual blur on release.
-            if preview != nil, backdrop == nil {
+            if preview != nil, backdrop == nil, let original {
                 var remaining = edits
                 remaining.remove(at: selected)
                 do { backdrop = try MarkupRenderer.render(original, edits: remaining) }
@@ -355,9 +427,8 @@ private final class MarkupCanvas: NSView {
     override func draw(_ dirtyRect: NSRect) {
         InterfaceStyle.canvasColor.setFill()
         bounds.fill()
-        guard let context = NSGraphicsContext.current?.cgContext else { return }
-        let frame = imageFrame
-        context.draw(preview == nil ? image : backdrop ?? image, in: frame)
+        guard let image, let context = NSGraphicsContext.current?.cgContext else { return }
+        context.draw(preview == nil ? image : backdrop ?? image, in: imageFrame)
         if let preview { drawPreview(preview, in: context) }
         if let selected { drawSelection(preview ?? edits[selected], in: context) }
     }

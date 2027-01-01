@@ -14,7 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         themeSubscription = settings.$value.map(\.theme).removeDuplicates().sink { theme in
             NSApp.appearance = theme.appearance
         }
-        let coordinator = CaptureCoordinator(settings: settings, hotkeys: hotkeys)
+        let coordinator = CaptureCoordinator(
+            settings: settings, history: ScreenshotHistory { [settings] in settings.value.previousScreenshots },
+            hotkeys: hotkeys)
         menuBarController = MenuBarController(coordinator: coordinator, settings: settings, hotkeys: hotkeys)
         hotkeys.onCapture = { mode in coordinator.capture(mode) }
         hotkeys.start()

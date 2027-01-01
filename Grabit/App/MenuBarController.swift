@@ -9,13 +9,14 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private let settings: SettingsStore
     private let hotkeys: HotkeyManager
     private var settingsWindow: NSWindow?
-    private let editor = ScreenshotEditor()
+    private let editor: ScreenshotEditor
     private let gifEditor = GIFEditor()
     private var needsAccess = false
 
     init(coordinator: CaptureCoordinator, settings: SettingsStore, hotkeys: HotkeyManager,
          statusItem: NSStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)) {
         self.coordinator = coordinator
+        editor = ScreenshotEditor(history: coordinator.history)
         self.settings = settings
         self.hotkeys = hotkeys
         self.statusItem = statusItem
@@ -27,7 +28,7 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
             button.image = image
         }
         statusItem.menu = makeMenu()
-        coordinator.openLastScreenshot = { [weak self] mode in self?.openScreenshot(mode) }
+        coordinator.openLastScreenshot = { [weak self] in self?.openLastScreenshot() }
         coordinator.openLastGIF = { [weak self] in self?.openLastGIF() }
         coordinator.recordingChanged = { [weak self] state in
             guard let self else { return }
@@ -87,12 +88,7 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         menu.addItem(withTitle: "Delayed Capture", action: nil, keyEquivalent: "").submenu = delayed
 
         menu.addItem(.separator())
-        for mode in ScreenshotMode.allCases {
-            let item = menu.addItem(withTitle: "\(mode.title) Last Screenshot…",
-                                    action: #selector(openLastScreenshot(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = mode
-        }
+        menu.addItem(withTitle: "Edit Last Screenshot…", action: #selector(openLastScreenshot), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Edit Last GIF…", action: #selector(openLastGIF), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
 
@@ -135,15 +131,9 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         }
     }
 
-    @objc private func openLastScreenshot(_ sender: NSMenuItem) {
-        guard let mode = sender.representedObject as? ScreenshotMode else { return }
-        openScreenshot(mode)
-    }
-
-    private func openScreenshot(_ mode: ScreenshotMode) {
-        guard let png = coordinator.lastScreenshot else { return }
+    @objc private func openLastScreenshot() {
         CaptureFeedback.dismiss()
-        editor.open(png, mode: mode)
+        editor.open()
     }
 
     @objc private func openLastGIF() {
@@ -156,7 +146,7 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
-        case #selector(openLastScreenshot(_:)): return coordinator.lastScreenshot != nil
+        case #selector(openLastScreenshot): return !coordinator.history.items.isEmpty
         case #selector(openLastGIF): return coordinator.lastGIF != nil
         default: return true
         }
@@ -172,7 +162,7 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     @objc private func showSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentViewController: SettingsTabs(store: settings, hotkeys: hotkeys))
+            let window = NSWindow(contentViewController: SettingsTabs(store: settings, history: coordinator.history, hotkeys: hotkeys))
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.toolbarStyle = .preference
             window.isReleasedWhenClosed = false

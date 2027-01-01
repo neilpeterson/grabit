@@ -60,6 +60,12 @@ struct CaptureSettings: Codable, Equatable {
         set { recording = newValue }
     }
 
+    private var screenshotLimit: Int?
+    var previousScreenshots: Int {
+        get { screenshotLimit ?? 10 }
+        set { screenshotLimit = newValue }
+    }
+
     var borderWidth: Int { border ? width : 0 }
 
     struct RGB: Codable, Equatable {

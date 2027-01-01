@@ -7,7 +7,8 @@ A lightweight, native macOS menu bar screen capture tool inspired by Snagit.
 - Capture a region, a window, or the full screen
 - Delayed capture (3, 5, or 10 seconds)
 - Configurable border (1 px black by default)
-- Add arrows and text or blur rectangular and oval areas on the latest screenshot
+- Add arrows and text or blur rectangular and oval areas
+- Go back to your last 10 screenshots
 - Record a region, window, or full screen as a looping GIF and cut out mistakes
 - Copy to the clipboard and/or save as PNG or GIF
 - Customizable global hotkeys and optional launch at login
@@ -80,15 +81,11 @@ and saves a PNG in `~/Pictures/Grabit`.
 For **Capture Window**, the border follows the window's corners and leaves
 the area outside them transparent.
 
-## Viewing and editing a screenshot
+## Editing and browsing screenshots
 
-Capture as usual. Your original is copied or saved immediately. Click **View**
-on the confirmation to inspect it without drawing, or **Edit** to start marking
-it up. From the viewer, click **Edit** to switch tools on, or close the window
-(Esc) to leave the clipboard unchanged. After the four-second confirmation disappears, use
-**View Last Screenshot…** or **Edit Last Screenshot…** from the camera menu.
-Both work even if confirmations are off. Grabit keeps the last
-screenshot in memory until the next screenshot or quit. GIFs don't replace it.
+Capture as usual. Your original is copied or saved immediately. Click **Edit**
+on the confirmation to open it, or choose **Edit Last Screenshot…** from the
+camera menu at any time. Opening a screenshot changes nothing; press Esc to close it.
 
 The tools are in the window's toolbar; hover over an icon to see its name.
 Drag **Arrow** from the tail to the tip. Choose **Square Blur** for a rectangle
@@ -104,7 +101,17 @@ puts the full-resolution edited PNG on the clipboard and closes the editor.
 Esc or closing the window leaves the clipboard unchanged. Neither replaces the saved PNG.
 
 Blur is not secure redaction. The original may already be on disk or in
-clipboard history.
+clipboard history, and Grabit keeps it with your previous screenshots.
+
+### Previous screenshots
+
+Your last 10 screenshots appear along the bottom of the editor. Click one or
+press the Left and Right arrow keys to move between them. Edits stay in place while you
+move around, until you close the window.
+
+They stay on your Mac after you quit or update Grabit, including captures
+sent only to the clipboard. To keep more or fewer, or to clear them, go to
+**Settings → Capture**. Files in your save folder aren't affected.
 
 ## Recording a GIF
 

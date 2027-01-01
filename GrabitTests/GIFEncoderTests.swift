@@ -114,7 +114,8 @@ final class GIFEncoderTests: XCTestCase {
 
     @MainActor
     func testGIFPasteboardHasDataAndFileURL() async throws {
-        let coordinator = CaptureCoordinator(settings: SettingsStore())
+        let coordinator = CaptureCoordinator(settings: SettingsStore(), history: ScreenshotHistory(directory: FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)) { 10 })
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         var options = CaptureSettings()
