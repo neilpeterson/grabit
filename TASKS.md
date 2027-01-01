@@ -143,10 +143,13 @@ references point to SPEC.md. Check off each task as it is completed.
 - [x] Configure optional persistent Release signing and packaging script
 - [x] Sign personal builds with Apple Development and document the local update workflow in AGENTS.md
 - [x] Install and relaunch the themed build from Applications with the same signing identity
-- [ ] Developer ID signing and notarization (requires certificate and Keychain profile)
+- [x] Decide against Developer ID and notarization: no paid Apple membership
+- [x] Use one self-signed certificate for test builds, releases and installs
+- [x] Scripts to try a build, publish a release and install it
 - [x] Packaged local universal ZIP (`build/Grabit-local.zip`)
-- [x] Configure tag-triggered GitHub release drafts with release notes, universal ZIP and SHA-256 checksum
-- [ ] Publish the first GitHub release with notarized assets
+- [x] Run tests on GitHub for pull requests and `main`
+- [ ] Publish the first GitHub release, `v0.1.0`
+- [ ] Verify Screen Recording access carries over from one release to the next
 - [x] Update README with install and usage instructions
 
 ## M6 — Screenshot viewing and editing
