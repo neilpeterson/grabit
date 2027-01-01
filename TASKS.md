@@ -205,3 +205,7 @@ references point to SPEC.md. Check off each task as it is completed.
 - [x] Double-click a handle to bring both together (FR-50)
 - [x] Move joined handles as a unit with a grip or the arrow keys (FR-51)
 - [ ] Manual: check both with a real recording
+
+## M13 — About
+
+- [x] About tab in Settings with the version and project links (FR-52)

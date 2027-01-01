@@ -160,6 +160,7 @@ the macOS-managed login item:
 - Output: action (Clipboard / File / Both), save folder, filename pattern.
 - GIF: fps, max duration, max dimension.
 - Hotkeys: recorder for each action.
+- About: app icon, version and build number, and links to the project (FR-52).
 
 FR-31: Settings → General → Theme offers System (follow macOS, the default),
 Light, and Dark. The selection applies immediately to Grabit's interface,
@@ -241,6 +242,7 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
 10. M10: Consistent native interface across all screens (see §14).
 11. M11: One screenshot window with previous screenshots (see §15).
 12. M12: Joined selection handles in the GIF editor (see §16).
+13. M13: About tab (see §17).
 
 ## 10. Decisions
 
@@ -337,3 +339,10 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
   that moves both, by dragging or with the arrow keys. Each handle can still be
   dragged by itself to widen the selection.
   Show a focus ring only when a handle is reached with Tab, not after a click.
+
+## 17. About (M13)
+
+- FR-52 **About tab:** The last Settings tab shows the app icon, name, version and
+  build number, read from the app bundle. Test builds are marked with `-test`. The version can be selected and copied.
+  Links to the releases and source code open in the browser, so Grabit
+  itself still makes no network requests (NFR-4).
