@@ -62,7 +62,7 @@ The indicator clears on the next successful capture.
 
 Local builds default to ad-hoc signing. Changing the executable can invalidate
 the previous permission. See [Signing and packaging](#signing-and-packaging)
-to keep the same signing identity across Release builds.
+to keep the same signing identity across builds.
 
 If permission is on but Grabit keeps asking after an ad-hoc rebuild, quit
 Grabit, remove only its entry with the minus button, then use the plus
@@ -170,7 +170,7 @@ CODE_SIGN_IDENTITY = Apple Development
 DEVELOPMENT_TEAM = YOUR_TEAM_ID
 ```
 
-Release builds use these settings; Debug remains ad-hoc. Changing signing
+Debug and Release builds both use these settings. Changing signing
 identities may require granting Screen Recording access once more.
 
 For distribution outside the App Store, use `Developer ID Application` instead
