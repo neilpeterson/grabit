@@ -199,3 +199,9 @@ references point to SPEC.md. Check off each task as it is completed.
 - [x] Keep the last 10 on disk, with a limit and Clear in Settings (FR-49)
 - [x] Manual: check browsing with real captures
 - [ ] Manual: check previous screenshots are still there after quitting and updating
+
+## M12 — GIF selection handles
+
+- [x] Double-click a handle to bring both together (FR-50)
+- [x] Move joined handles as a unit with a grip or the arrow keys (FR-51)
+- [ ] Manual: check both with a real recording

@@ -137,6 +137,10 @@ the highlighted frames, including both endpoints, and joins the remaining
 parts without a pause. Use the previous and next frame buttons to inspect
 the join. At least one frame must remain.
 
+Double-click either blue handle to bring the other one to it. While they're
+together, drag the grip below to move both, or click it and use the arrow keys. Drag
+either handle by itself to widen the selection again.
+
 Repeat to remove more mistakes or use **Undo** (⌘Z). **Export** (Return) sends the result
 to your configured destinations without overwriting the original file.
 Esc or closing the window discards the edits. **Edit Last GIF…** reopens the original recording.

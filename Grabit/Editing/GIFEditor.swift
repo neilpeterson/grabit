@@ -204,6 +204,8 @@ private struct FrameRangeSlider: View {
     @State private var dragStart: Int?
     private let handleWidth: CGFloat = 14
     private let height: CGFloat = 28
+    private let gripHeight: CGFloat = 12
+    private let gripSpacing: CGFloat = 3
 
     var body: some View {
         GeometryReader { geometry in
@@ -212,20 +214,24 @@ private struct FrameRangeSlider: View {
             let start = CGFloat(selection.lowerBound) * step
             let end = CGFloat(selection.upperBound) * step + handleWidth
             let shape = RoundedRectangle(cornerRadius: InterfaceStyle.smallRadius)
-            ZStack(alignment: .leading) {
-                shape.fill(.quaternary)
+            ZStack(alignment: .topLeading) {
+                shape.fill(.quaternary).frame(height: height)
                 shape.fill(Color.accentColor.opacity(0.3))
-                    .frame(width: end - start + handleWidth).offset(x: start)
+                    .frame(width: end - start + handleWidth, height: height).offset(x: start)
                 if !selection.contains(index) {
-                    Capsule().fill(.primary).frame(width: 2)
+                    Capsule().fill(.primary).frame(width: 2, height: height)
                         .offset(x: CGFloat(index) * step + handleWidth - 1)
                         .accessibilityHidden(true)
                 }
                 handle(first: true, step: step).offset(x: start)
                 handle(first: false, step: step).offset(x: end)
+                if selection.count == 1 {
+                    grip(step: step).offset(x: start, y: height + gripSpacing)
+                }
             }
         }
-        .frame(height: height)
+        // Always leave room for the grip so the controls don't shift when it appears.
+        .frame(height: height + gripSpacing + gripHeight)
         .opacity(enabled ? 1 : 0.5)
     }
 
@@ -253,11 +259,42 @@ private struct FrameRangeSlider: View {
                     move(to: (dragStart ?? value) + Int((drag.translation.width / step).rounded()))
                 }
                 .onEnded { _ in dragStart = nil })
+            .simultaneousGesture(TapGesture(count: 2).onEnded { select(value) })
+            .help("Drag to change the selection. Double-click to bring the handles together.")
             .focusable()
             .onKeyPress(.leftArrow) { move(to: value - 1); return .handled }
             .onKeyPress(.rightArrow) { move(to: value + 1); return .handled }
             .accessibilityLabel(first ? "First selected frame" : "Last selected frame")
             .accessibilityValue("Frame \(value + 1)")
             .accessibilityAdjustableAction { move(to: value + ($0 == .increment ? 1 : -1)) }
+            .accessibilityAction(named: "Bring handles together") { select(value) }
+    }
+
+    /// Moves both handles to one frame.
+    private func select(_ frame: Int) {
+        guard enabled else { return }
+        index = max(0, min(frame, count - 1))
+        selection = index...index
+    }
+
+    private func grip(step: CGFloat) -> some View {
+        let value = selection.lowerBound
+        return RoundedRectangle(cornerRadius: gripHeight / 2)
+            .fill(Color.accentColor)
+            .overlay { Capsule().fill(.white).frame(width: 12, height: 2) }
+            .frame(width: 2 * handleWidth, height: gripHeight)
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .onChanged { drag in
+                    if dragStart == nil { dragStart = value }
+                    select((dragStart ?? value) + Int((drag.translation.width / step).rounded()))
+                }
+                .onEnded { _ in dragStart = nil })
+            .help("Drag to move both handles")
+            .focusable()
+            .onKeyPress(.leftArrow) { select(value - 1); return .handled }
+            .onKeyPress(.rightArrow) { select(value + 1); return .handled }
+            .accessibilityLabel("Selected frame")
+            .accessibilityValue("Frame \(value + 1)")
+            .accessibilityAdjustableAction { select(value + ($0 == .increment ? 1 : -1)) }
     }
 }

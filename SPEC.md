@@ -240,6 +240,7 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
 9. M9: Non-destructive GIF timeline deletion and repeated edits (FR-40).
 10. M10: Consistent native interface across all screens (see §14).
 11. M11: One screenshot window with previous screenshots (see §15).
+12. M12: Joined selection handles in the GIF editor (see §16).
 
 ## 10. Decisions
 
@@ -327,3 +328,11 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
   the clipboard. Delete older ones after the next capture. Settings can clear
   them all after a confirmation; files in the save folder are never affected. If
   they can't be written, still deliver the capture and report the problem.
+
+## 16. GIF selection handles (M12)
+
+- FR-50 **Join handles:** Double-clicking a selection handle brings the other
+  one to it, selecting only that frame and showing it in the preview.
+- FR-51 **Move together:** While the handles are together, show a grip below them
+  that moves both, by dragging or with the arrow keys. Each handle can still be
+  dragged by itself to widen the selection.
