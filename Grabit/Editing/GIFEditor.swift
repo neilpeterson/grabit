@@ -202,8 +202,13 @@ private struct FrameRangeSlider: View {
     @Binding var index: Int
     @Environment(\.isEnabled) private var enabled
     @State private var dragStart: Int?
+    private enum Part { case first, last, grip }
+    @FocusState private var focus: Part?
+    @State private var showsFocus = false
     private let handleWidth: CGFloat = 14
     private let height: CGFloat = 28
+    private let gripHeight: CGFloat = 12
+    private let gripSpacing: CGFloat = 3
 
     var body: some View {
         GeometryReader { geometry in
@@ -212,20 +217,31 @@ private struct FrameRangeSlider: View {
             let start = CGFloat(selection.lowerBound) * step
             let end = CGFloat(selection.upperBound) * step + handleWidth
             let shape = RoundedRectangle(cornerRadius: InterfaceStyle.smallRadius)
-            ZStack(alignment: .leading) {
-                shape.fill(.quaternary)
+            ZStack(alignment: .topLeading) {
+                shape.fill(.quaternary).frame(height: height)
                 shape.fill(Color.accentColor.opacity(0.3))
-                    .frame(width: end - start + handleWidth).offset(x: start)
+                    .frame(width: end - start + handleWidth, height: height).offset(x: start)
                 if !selection.contains(index) {
-                    Capsule().fill(.primary).frame(width: 2)
+                    Capsule().fill(.primary).frame(width: 2, height: height)
                         .offset(x: CGFloat(index) * step + handleWidth - 1)
                         .accessibilityHidden(true)
                 }
                 handle(first: true, step: step).offset(x: start)
                 handle(first: false, step: step).offset(x: end)
+                if selection.count == 1 {
+                    grip(step: step).offset(x: start, y: height + gripSpacing)
+                }
             }
         }
-        .frame(height: height)
+        // Always leave room for the grip so the controls don't shift when it appears.
+        .frame(height: height + gripSpacing + gripHeight)
+        .onChange(of: focus) {
+            // Clicking also focuses a handle, for the arrow keys, but only Tab needs the ring.
+            let event = NSApp.currentEvent
+            showsFocus = event?.type == .keyDown && event?.specialKey.map { [.tab, .backTab].contains($0) } == true
+        }
+        // Deleting joins the handles, so the arrow keys should now move both.
+        .onChange(of: count) { focusGrip() }
         .opacity(enabled ? 1 : 0.5)
     }
 
@@ -233,13 +249,11 @@ private struct FrameRangeSlider: View {
         let value = first ? selection.lowerBound : selection.upperBound
         func move(to frame: Int) {
             guard enabled else { return }
-            if first {
-                index = max(0, min(frame, selection.upperBound))
-                selection = index...selection.upperBound
-            } else {
-                index = min(count - 1, max(frame, selection.lowerBound))
-                selection = selection.lowerBound...index
-            }
+            // Reading `index` back right after setting it can return the old value.
+            let range = first ? max(0, min(frame, selection.upperBound))...selection.upperBound
+                : selection.lowerBound...min(count - 1, max(frame, selection.lowerBound))
+            selection = range
+            index = first ? range.lowerBound : range.upperBound
         }
         let radius = InterfaceStyle.smallRadius
         return UnevenRoundedRectangle(topLeadingRadius: first ? radius : 0, bottomLeadingRadius: first ? radius : 0,
@@ -250,14 +264,72 @@ private struct FrameRangeSlider: View {
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                 .onChanged { drag in
                     if dragStart == nil { dragStart = value }
+                    showsFocus = false
                     move(to: (dragStart ?? value) + Int((drag.translation.width / step).rounded()))
                 }
                 .onEnded { _ in dragStart = nil })
+            .simultaneousGesture(TapGesture(count: 2).onEnded {
+                select(value)
+                focusGrip()
+            })
+            .help("Drag to change the selection. Double-click to bring the handles together.")
             .focusable()
+            .focused($focus, equals: first ? .first : .last)
+            .focusEffectDisabled()
+            .overlay { focusRing(first ? .first : .last) }
             .onKeyPress(.leftArrow) { move(to: value - 1); return .handled }
             .onKeyPress(.rightArrow) { move(to: value + 1); return .handled }
             .accessibilityLabel(first ? "First selected frame" : "Last selected frame")
             .accessibilityValue("Frame \(value + 1)")
             .accessibilityAdjustableAction { move(to: value + ($0 == .increment ? 1 : -1)) }
+            .accessibilityAction(named: "Bring handles together") { select(value) }
+    }
+
+    /// Moves both handles to one frame.
+    private func select(_ frame: Int) {
+        guard enabled else { return }
+        let frame = max(0, min(frame, count - 1))
+        selection = frame...frame
+        index = frame
+    }
+
+    @ViewBuilder
+    private func focusRing(_ part: Part) -> some View {
+        if showsFocus, focus == part {
+            RoundedRectangle(cornerRadius: InterfaceStyle.smallRadius)
+                .stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)
+                .padding(-2)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func focusGrip() {
+        // The grip exists only once the joined selection has been drawn.
+        Task { if focus != nil, selection.count == 1 { focus = .grip } }
+    }
+
+    private func grip(step: CGFloat) -> some View {
+        let value = selection.lowerBound
+        return RoundedRectangle(cornerRadius: gripHeight / 2)
+            .fill(Color.accentColor)
+            .overlay { Capsule().fill(.white).frame(width: 12, height: 2) }
+            .frame(width: 2 * handleWidth, height: gripHeight)
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .onChanged { drag in
+                    if dragStart == nil { dragStart = value }
+                    showsFocus = false
+                    select((dragStart ?? value) + Int((drag.translation.width / step).rounded()))
+                }
+                .onEnded { _ in dragStart = nil })
+            .help("Drag to move both handles")
+            .focusable()
+            .focused($focus, equals: .grip)
+            .focusEffectDisabled()
+            .overlay { focusRing(.grip) }
+            .onKeyPress(.leftArrow) { select(value - 1); return .handled }
+            .onKeyPress(.rightArrow) { select(value + 1); return .handled }
+            .accessibilityLabel("Selected frame")
+            .accessibilityValue("Frame \(value + 1)")
+            .accessibilityAdjustableAction { select(value + ($0 == .increment ? 1 : -1)) }
     }
 }
