@@ -149,7 +149,7 @@ references point to SPEC.md. Check off each task as it is completed.
 - [x] Packaged local universal ZIP (`build/Grabit-local.zip`)
 - [x] Run tests on GitHub for pull requests and `main`
 - [x] Publish the first GitHub release, `v0.1.0`
-- [ ] Verify Screen Recording access carries over from one release to the next
+- [x] Verify Screen Recording access carries over from one release to the next
 - [x] Update README with install and usage instructions
 
 ## M6 — Screenshot viewing and editing
@@ -197,4 +197,5 @@ references point to SPEC.md. Check off each task as it is completed.
 - [x] Combine the viewer and editor, with one Edit button and menu item (FR-47)
 - [x] Browse previous screenshots with thumbnails or the arrow keys, keeping edits (FR-48)
 - [x] Keep the last 10 on disk, with a limit and Clear in Settings (FR-49)
-- [ ] Manual: check browsing with real captures, including after quitting and updating
+- [x] Manual: check browsing with real captures
+- [ ] Manual: check previous screenshots are still there after quitting and updating
