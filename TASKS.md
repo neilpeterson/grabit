@@ -148,7 +148,7 @@ references point to SPEC.md. Check off each task as it is completed.
 - [x] Scripts to try a build, publish a release and install it
 - [x] Packaged local universal ZIP (`build/Grabit-local.zip`)
 - [x] Run tests on GitHub for pull requests and `main`
-- [ ] Publish the first GitHub release, `v0.1.0`
+- [x] Publish the first GitHub release, `v0.1.0`
 - [ ] Verify Screen Recording access carries over from one release to the next
 - [x] Update README with install and usage instructions
 
