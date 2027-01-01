@@ -17,11 +17,15 @@ final class GIFEditor: NSObject, NSWindowDelegate {
         window.title = "Edit GIF"
         window.isReleasedWhenClosed = false
         window.delegate = self
-        window.contentView = NSHostingView(rootView: GIFEditorView(recording: recording, deliver: deliver) { [weak window] in
+        window.toolbarStyle = .unified
+        window.titlebarSeparatorStyle = .line
+        let host = NSHostingView(rootView: GIFEditorView(recording: recording, deliver: deliver) { [weak window] in
             window?.close()
         } setSaving: { [weak window] saving in
             window?.standardWindowButton(.closeButton)?.isEnabled = !saving
         })
+        host.sceneBridgingOptions = .toolbars
+        window.contentView = host
         windows[window] = recording
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -54,76 +58,101 @@ private struct GIFEditorView: View {
     private var deletionHint: String {
         if selection.count == count { return "Keep at least one frame." }
         if selection.lowerBound > 0, selection.upperBound < count - 1 {
-            return "After deletion, frame \(selection.lowerBound) will play directly before frame \(selection.upperBound + 2)."
+            return "Frame \(selection.lowerBound) will play directly before frame \(selection.upperBound + 2)."
         }
         return "Drag the handles to select the frames to remove."
     }
 
+    private func undo() {
+        guard let restored = timeline.undo() else { return }
+        selection = restored
+        index = restored.lowerBound
+    }
+
+    private func deleteSelection() {
+        do {
+            try timeline.cut(selection)
+            index = min(selection.lowerBound, count - 1)
+            selection = index...index
+        } catch { failure = error.localizedDescription }
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: InterfaceStyle.spacing) {
+            HStack {
+                Button("Previous frame", systemImage: "chevron.left") { index -= 1 }
+                    .labelStyle(.iconOnly).help("Previous frame").disabled(index == 0)
+                Text("Frame \(index + 1) of \(count)")
+                Button("Next frame", systemImage: "chevron.right") { index += 1 }
+                    .labelStyle(.iconOnly).help("Next frame").disabled(index >= count - 1)
+                Spacer()
+                Text(selection.count == 1 ? "Selected: \(selection.lowerBound + 1)"
+                     : "Selected: \(selection.lowerBound + 1)–\(selection.upperBound + 1)")
+                    .foregroundStyle(.secondary)
+                Button("Delete Selection", role: .destructive, action: deleteSelection)
+                    // KeyEquivalent.delete is U+0008, but the Mac's Delete key sends U+007F.
+                    .keyboardShortcut("\u{7f}", modifiers: [])
+                    .help("Delete the selected frames (Delete)")
+                    .disabled(selection.count == count)
+            }
+            .monospacedDigit()
+            if count > 1 {
+                FrameRangeSlider(count: count, selection: $selection, index: $index)
+            }
+            HStack {
+                if exporting {
+                    ProgressView().controlSize(.small)
+                    Text(saving ? "Saving GIF…" : "Exporting GIF…")
+                } else {
+                    Text(deletionHint)
+                }
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .frame(height: 18)
+        }
+        .disabled(exporting)
+    }
+
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 0) {
             ZStack {
-                Color(nsColor: .underPageBackgroundColor)
+                Color(nsColor: InterfaceStyle.canvasColor)
                 if let preview {
                     Image(decorative: preview, scale: 1).resizable().scaledToFit()
+                        .padding(InterfaceStyle.canvasInset)
                 } else if failure == nil {
                     ProgressView()
                 }
             }
             .clipped()
             if count > 0 {
-                HStack {
-                    Button("Previous frame", systemImage: "chevron.left") { index -= 1 }
-                        .labelStyle(.iconOnly).disabled(index == 0 || exporting)
-                    Text("Frame \(index + 1) of \(count)")
-                    Button("Next frame", systemImage: "chevron.right") { index += 1 }
-                        .labelStyle(.iconOnly).disabled(index >= count - 1 || exporting)
-                    Spacer()
-                    Label("Selected for deletion: \(selection.lowerBound + 1)–\(selection.upperBound + 1)", systemImage: "circle.fill")
-                        .foregroundStyle(.blue)
-                }
-                .monospacedDigit()
-                if count > 1 {
-                    FrameRangeSlider(count: count, selection: $selection, index: $index)
-                        .disabled(exporting)
-                }
-                HStack {
-                    Text(deletionHint)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Delete Selection", role: .destructive) {
-                        do {
-                            try timeline.cut(selection)
-                            index = min(selection.lowerBound, count - 1)
-                            selection = index...index
-                        } catch { failure = error.localizedDescription }
-                    }
-                    .keyboardShortcut(.delete, modifiers: [])
-                    .disabled(selection.count == count)
-                }
-                .disabled(exporting)
+                Divider()
+                controls.padding(InterfaceStyle.spacing)
             }
-            HStack {
-                Button("Undo") {
-                    if let restored = timeline.undo() {
-                        selection = restored
-                        index = restored.lowerBound
-                    }
-                }
-                .keyboardShortcut("z")
-                .disabled(!timeline.canUndo || exporting)
-                if exporting {
-                    ProgressView().controlSize(.small)
-                    Text(saving ? "Saving GIF…" : "Exporting GIF…")
-                }
-                Spacer()
-                Button("Cancel", action: close).keyboardShortcut(.cancelAction).disabled(saving)
-                Button("Export GIF") { exporting = true }
+        }
+        .frame(minWidth: 620, minHeight: 360)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Button("Undo", systemImage: "arrow.uturn.backward", action: undo)
+                    .keyboardShortcut("z")
+                    .help("Undo (⌘Z)")
+                    .disabled(!timeline.canUndo || exporting)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button("Export") { exporting = true }
+                    .prominentAction()
                     .keyboardShortcut(.defaultAction)
+                    .help("Export the edited GIF (Return)")
                     .disabled(exporting || !timeline.canUndo)
             }
         }
-        .padding()
-        .frame(minWidth: 640, minHeight: 360)
+        .background {
+            Button("Close") { if !saving { close() } }
+                .keyboardShortcut(.cancelAction)
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
         .task {
             do {
                 if count == 0 { timeline = GIFTimeline(count: try await recording.frameCount()) }
@@ -173,22 +202,31 @@ private struct FrameRangeSlider: View {
     @Binding var index: Int
     @Environment(\.isEnabled) private var enabled
     @State private var dragStart: Int?
-    private let diameter: CGFloat = 20
+    private let handleWidth: CGFloat = 14
+    private let height: CGFloat = 28
 
     var body: some View {
         GeometryReader { geometry in
             // Reserve a handle width between endpoints so a single frame stays selectable.
-            let step = max(1, geometry.size.width - 2 * diameter) / CGFloat(count - 1)
+            let step = max(1, geometry.size.width - 2 * handleWidth) / CGFloat(count - 1)
             let start = CGFloat(selection.lowerBound) * step
-            let end = CGFloat(selection.upperBound) * step + diameter
+            let end = CGFloat(selection.upperBound) * step + handleWidth
+            let shape = RoundedRectangle(cornerRadius: InterfaceStyle.smallRadius)
             ZStack(alignment: .leading) {
-                Capsule().fill(.quaternary).frame(height: 6)
-                Capsule().fill(.blue).frame(width: end - start, height: 6).offset(x: start + diameter / 2)
+                shape.fill(.quaternary)
+                shape.fill(Color.accentColor.opacity(0.3))
+                    .frame(width: end - start + handleWidth).offset(x: start)
+                if !selection.contains(index) {
+                    Capsule().fill(.primary).frame(width: 2)
+                        .offset(x: CGFloat(index) * step + handleWidth - 1)
+                        .accessibilityHidden(true)
+                }
                 handle(first: true, step: step).offset(x: start)
                 handle(first: false, step: step).offset(x: end)
             }
         }
-        .frame(height: diameter)
+        .frame(height: height)
+        .opacity(enabled ? 1 : 0.5)
     }
 
     private func handle(first: Bool, step: CGFloat) -> some View {
@@ -203,8 +241,12 @@ private struct FrameRangeSlider: View {
                 selection = selection.lowerBound...index
             }
         }
-        return Circle().fill(.white).shadow(color: .black.opacity(0.35), radius: 2, y: 1)
-            .frame(width: diameter, height: diameter)
+        let radius = InterfaceStyle.smallRadius
+        return UnevenRoundedRectangle(topLeadingRadius: first ? radius : 0, bottomLeadingRadius: first ? radius : 0,
+                                      bottomTrailingRadius: first ? 0 : radius, topTrailingRadius: first ? 0 : radius)
+            .fill(Color.accentColor)
+            .overlay { Capsule().fill(.white).frame(width: 2, height: 12) }
+            .frame(width: handleWidth, height: height)
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                 .onChanged { drag in
                     if dragStart == nil { dragStart = value }

@@ -183,4 +183,8 @@ references point to SPEC.md. Check off each task as it is completed.
 - [x] Shared window styling and toolbar items in `InterfaceStyle` (FR-41)
 - [x] Native toolbar for the screenshot viewer and editor (FR-42)
 - [ ] Manual: check the editor toolbar on macOS 14 or 15, where Copy uses a fallback button
-- [ ] Bring the GIF editor, capture confirmation, recording controls, selection overlay and Settings in line (FR-41)
+- [x] GIF editor toolbar and timeline, including a working Delete key (FR-43)
+- [x] Shared style for the capture confirmation and Stop Recording (FR-44)
+- [x] Selection overlay outline, size label and window tint (FR-45)
+- [x] Settings as toolbar tabs (FR-46)
+- [ ] Manual: check window selection, GIF recording and the confirmation in real use

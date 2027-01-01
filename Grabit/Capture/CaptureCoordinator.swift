@@ -128,7 +128,7 @@ final class CaptureCoordinator {
         }
         if options.sound { CaptureFeedback.playSound() }
         if options.confirmation {
-            CaptureFeedback.showGIF(options.output, edit: isEdit ? nil : openLastGIF)
+            CaptureFeedback.showGIF(options.output, preview: data, edit: isEdit ? nil : openLastGIF)
         }
     }
 
@@ -150,7 +150,9 @@ final class CaptureCoordinator {
         }
         lastScreenshot = png
         if options.sound { CaptureFeedback.playSound() }
-        if options.confirmation { CaptureFeedback.show(options.output, open: openLastScreenshot) }
+        if options.confirmation {
+            CaptureFeedback.show(options.output, preview: png, open: openLastScreenshot)
+        }
     }
 
     private func showError(_ error: Error) {

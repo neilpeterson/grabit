@@ -6,28 +6,25 @@ final class RecordingHUD: NSObject {
     private let outline: NSPanel
     private let trackedWindowID: CGWindowID?
     private var tracking: Task<Void, Never>?
-    private let stop: () -> Void
     var windowIDs: [CGWindowID] { [CGWindowID(panel.windowNumber), CGWindowID(outline.windowNumber)] }
 
     init(screen: NSScreen, region: CGRect, trackedWindowID: CGWindowID? = nil, stop: @escaping () -> Void) {
-        self.stop = stop
         self.trackedWindowID = trackedWindowID
         let frame = SelectionGeometry.flip(region, height: screen.frame.height)
             .offsetBy(dx: screen.frame.minX, dy: screen.frame.minY)
         outline = OutlinePanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
                                backing: .buffered, defer: false)
+        let content = HUDView([HUDButton("Stop Recording", symbol: "stop.circle.fill", symbolColor: .systemRed, onClick: stop)])
+        let size = content.frame.size, gap = InterfaceStyle.spacing
         let area = screen.visibleFrame
-        let y = min(area.maxY - 36, frame.minY >= area.minY + 52 ? frame.minY - 48 : area.minY + 8)
-        let x = min(max(area.minX, frame.midX - 68), area.maxX - 136)
-        panel = NSPanel(contentRect: NSRect(x: x, y: y, width: 136, height: 36),
+        let y = min(area.maxY - size.height,
+                    frame.minY >= area.minY + size.height + gap ? frame.minY - size.height - gap : area.minY + gap)
+        let x = min(max(area.minX, (frame.midX - size.width / 2).rounded()), area.maxX - size.width)
+        panel = NSPanel(contentRect: NSRect(origin: CGPoint(x: x, y: y), size: size),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
         outline.contentView = OutlineView(frame: NSRect(origin: .zero, size: frame.size))
-        let button = NSButton(title: "Stop Recording", target: self, action: #selector(stopClicked))
-        button.bezelStyle = .rounded
-        button.bezelColor = .systemRed
-        button.frame = NSRect(x: 0, y: 0, width: 136, height: 36)
-        panel.contentView?.addSubview(button)
+        panel.contentView = content
         // Register both windows for ScreenCaptureKit exclusion before showing any recording UI.
         for window in [outline, panel] {
             window.backgroundColor = .clear
@@ -74,8 +71,6 @@ final class RecordingHUD: NSObject {
         if outline.frame != frame { outline.setFrame(frame, display: true) }
         outline.contentView?.isHidden = false
     }
-
-    @objc private func stopClicked() { stop() }
 
     func dismiss() {
         tracking?.cancel()

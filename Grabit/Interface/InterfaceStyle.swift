@@ -1,10 +1,15 @@
 import AppKit
+import SwiftUI
 
 /// Shared look for Grabit's windows. Prefer system controls and colors, and
 /// add a value here only when more than one place needs to agree on it.
 enum InterfaceStyle {
     /// Space between an image and the edges of its canvas.
     static let canvasInset: CGFloat = 24
+    static let spacing: CGFloat = 12
+    static let hudRadius: CGFloat = 12
+    /// Small elements such as labels, thumbnails and timeline tracks.
+    static let smallRadius: CGFloat = 6
 
     /// Neutral backdrop that keeps both light and dark captures distinct.
     static let canvasColor = NSColor(name: "GrabitCanvas") { appearance in
@@ -57,5 +62,17 @@ extension NSToolbarItem {
         self.action = action
         isBordered = true
         autovalidates = false
+    }
+}
+
+extension View {
+    /// SwiftUI counterpart of a prominent toolbar item. Use at most once per window.
+    @ViewBuilder
+    func prominentAction() -> some View {
+        if #available(macOS 26, *) {
+            buttonStyle(.glassProminent)
+        } else {
+            buttonStyle(.borderedProminent)
+        }
     }
 }
