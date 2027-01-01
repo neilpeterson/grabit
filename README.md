@@ -17,12 +17,17 @@ See [SPEC.md](SPEC.md) for the full specification.
 ## Installation
 
 Grabit runs on macOS 14 Sonoma or later on Apple silicon and Intel Macs.
-Download `Grabit.zip` from [GitHub Releases](https://github.com/neilpeterson/grabit/releases)
-when available, not the automatically generated source code ZIP.
-Quit any running copy, extract the ZIP, move **Grabit.app** to **Applications**,
-then open it there. Look for the camera in the menu bar, not the Dock.
-Use the same copy for Screen Recording permission and launch at login.
-`Grabit-local.zip` is for the build Mac, not a notarized public download.
+
+1. Download `Grabit.zip` from the [latest release](https://github.com/neilpeterson/grabit/releases/latest),
+   not the automatically generated source code ZIP.
+2. Open the ZIP and move **Grabit.app** to **Applications**, then open it there.
+3. Grabit isn't notarized by Apple, so macOS blocks it the first time. Go to
+   **System Settings → Privacy & Security** and click **Open Anyway**.
+4. Look for the camera in the menu bar, not the Dock. Take a capture and allow
+   Screen Recording when macOS asks.
+
+To update, quit Grabit and replace it with the new version. Your settings and
+Screen Recording access carry over.
 
 ## Default hotkeys
 
@@ -35,15 +40,14 @@ Use the same copy for Screen Recording permission and launch at login.
 
 ## Building
 
-Install Xcode 15 or later. To build from source:
+Install Xcode 26 or later. To build from source:
 
 ```sh
 brew install xcodegen
 xcodegen generate          # creates Grabit.xcodeproj from project.yml
 xcodebuild -scheme Grabit -derivedDataPath build test
-xcodebuild -scheme Grabit -configuration Release \
-  -destination 'generic/platform=macOS' -derivedDataPath build build
-open build/Build/Products/Release/Grabit.app
+scripts/setup-signing.sh   # once, creates a local signing certificate
+scripts/try.sh             # builds and runs Grabit
 ```
 
 Or open `Grabit.xcodeproj` in Xcode after running `xcodegen generate`.
@@ -52,21 +56,15 @@ Or open `Grabit.xcodeproj` in Xcode after running `xcodegen generate`.
 
 On first capture, macOS asks for Screen Recording permission. Turn on Grabit
 in System Settings → Privacy & Security → Screen & System Audio Recording,
-then quit and reopen the same build. Xcode's Debug build has a separate
-permission entry, **Grabit Debug**. For Release, reopen the app with
-`open build/Build/Products/Release/Grabit.app`.
+then quit and reopen Grabit. Xcode's Debug build has a separate permission
+entry, **Grabit Debug**.
 
 If the camera shows **!**, respond to the macOS prompt first. Grabit's menu
 also offers **Open Screen Recording Settings…** and **Show This Grabit in Finder**.
 The indicator clears on the next successful capture.
 
-Local builds default to ad-hoc signing. Changing the executable can invalidate
-the previous permission. See [Signing and packaging](#signing-and-packaging)
-to keep the same signing identity across builds.
-
-If permission is on but Grabit keeps asking after an ad-hoc rebuild, quit
-Grabit, remove only its entry with the minus button, then use the plus
-button to add the exact app you want to run. Enable it and reopen that copy.
+If the switch is on but Grabit keeps asking, the running copy is signed
+differently from the one you approved. See [Development](#development).
 
 ## Taking a screenshot
 
@@ -156,42 +154,25 @@ Click the camera → **Settings…**. Changes apply immediately and persist acro
 
 See [TASKS.md](TASKS.md) for progress.
 
-## Signing and packaging
+## Development
 
-Run `./scripts/package.sh` to build and verify a universal `build/Grabit-local.zip`.
-The default command does not submit anything to Apple for notarization.
+macOS ties Screen Recording access to an app's signature, so every copy of
+Grabit has to be signed with the same certificate. `scripts/setup-signing.sh`
+creates a free self-signed one in your login keychain. No Apple Developer
+membership is needed. The other scripts sign with it, and stop before changing
+anything if a build wouldn't keep your existing access.
 
-To use a persistent identity, install an Apple Development signing certificate
-with its private key in Keychain. Create `Signing.local.xcconfig` beside
-`project.yml` (ignored by Git) with your team ID:
+- `scripts/try.sh` builds your working copy and runs it in place of the
+  installed app. `scripts/try.sh --done` goes back to the installed one.
+- `scripts/release.sh 0.2.0` tests, builds, signs and publishes a GitHub release
+  from an up-to-date `main`, then installs it on this Mac. It needs the
+  [GitHub CLI](https://cli.github.com).
+- `scripts/install.sh` installs the latest release, or a given version such as
+  `scripts/install.sh 0.1.0`. The previous version is kept in `build/previous`.
 
-```xcconfig
-CODE_SIGN_IDENTITY = Apple Development
-DEVELOPMENT_TEAM = YOUR_TEAM_ID
-```
+Only someone with the certificate can make a release that updates existing
+installs smoothly. If it is lost or replaced, everyone has to approve Screen
+Recording once more. Xcode's own Debug builds can use a different certificate:
+set `CODE_SIGN_IDENTITY` and `DEVELOPMENT_TEAM` in `Signing.local.xcconfig`.
 
-Debug and Release builds both use these settings. Changing signing
-identities may require granting Screen Recording access once more.
-
-For distribution outside the App Store, use `Developer ID Application` instead
-of `Apple Development`, with a matching certificate and team. Configure a
-Keychain profile with `xcrun notarytool store-credentials Grabit-notary`.
-Then run `./scripts/package.sh --notarize Grabit-notary`. This submits the
-signed app to Apple, waits for review, staples and validates the ticket, and
-checks Gatekeeper before producing `build/Grabit.zip`. Keep credentials out
-of the repository.
-
-## GitHub releases
-
-Set `MARKETING_VERSION` in `project.yml`, increment `CURRENT_PROJECT_VERSION`,
-and merge the changes to `main`. From the intended release commit, push a
-matching version tag (for example, `git tag v0.1.0 && git push origin v0.1.0`).
-GitHub Actions runs the tests, verifies both architectures and the app version,
-and creates a **draft** with generated notes, a test ZIP and a SHA-256 checksum.
-It does not publish or submit anything to Apple.
-
-Before publishing, use a clean checkout of that tag with Developer ID signing
-configured as above. Run `./scripts/package.sh --notarize Grabit-notary`, then
-`(cd build && shasum -a 256 Grabit.zip > Grabit.zip.sha256)`. In the draft,
-delete both `-local` assets, attach `Grabit.zip` and `Grabit.zip.sha256`,
-remove the maintainer warning, review the notes, and click **Publish release**.
+GitHub Actions runs the tests on pull requests and on `main`.

@@ -19,7 +19,6 @@ targets:
     platform: macOS
     configFiles:
       Debug: Signing.xcconfig
-      Release: Signing.xcconfig
     sources:
       - path: Grabit
     settings:

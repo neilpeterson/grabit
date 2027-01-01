@@ -42,14 +42,14 @@ and simplicity matter more than breadth.
 | Hotkeys | Carbon `RegisterEventHotKey` (or a small wrapper); no third-party dependency unless agreed |
 | Minimum OS | macOS 14 Sonoma |
 | Architectures | Apple silicon and Intel (universal) |
-| Distribution | Universal ZIP. Apple Development for personal updates; ad-hoc without local signing configuration; Developer ID and notarization for public distribution |
+| Distribution | Universal ZIP on GitHub Releases, signed with one self-signed certificate for every build. Not notarized |
 | App name / bundle ID | Grabit / `com.neilpeterson.grabit` |
 | Debug build | Grabit Debug / `com.neilpeterson.grabit.debug` (separate Screen Recording permission) |
 
-Version tags (`vMAJOR.MINOR.PATCH`) matching the built app create a draft
-GitHub release after tests and universal packaging pass. The draft includes
-release notes, a test ZIP and a SHA-256 checksum. Public releases require
-manual replacement with the notarized ZIP and its corresponding checksum.
+`scripts/release.sh` publishes `vMAJOR.MINOR.PATCH` releases with the ZIP, a
+SHA-256 checksum and generated notes, then installs the download. Updates keep
+Screen Recording access because the signing identity never changes. First-time
+users must choose Open Anyway in System Settings.
 
 ## 5. Functional requirements
 
@@ -235,8 +235,7 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
 2. M2: Region and window capture, window-aware borders, delayed capture.
 3. M3: Global hotkeys and Settings, including System, Light, and Dark themes.
 4. M4: GIF recording.
-5. M5: Polish, launch at login, signed personal updates, and GitHub release
-   draft workflow. Public signing, notarization, and publication are pending.
+5. M5: Polish, launch at login, self-signed GitHub releases and local updates.
 6. M6: Read-only screenshot viewing and optional editing with arrows and blur.
 7. M7: GIF cuts, white app icon, blur shapes, and text (see §11).
 8. M8: Annotation transforms and GIF recording targets (see §12).

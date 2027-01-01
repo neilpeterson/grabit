@@ -38,45 +38,52 @@ The Xcode project is generated from `project.yml` with
 `Grabit.xcodeproj` is not committed. Edit `project.yml`, never the generated
 project, and regenerate after adding, moving, or removing files.
 
-The agent shell on this machine runs under Rosetta (x86_64), so prefix every
-build tool with `arch -arm64`:
+The agent shell on this machine runs under Rosetta (x86_64), so prefix build
+tools with `arch -arm64`. The scripts in `scripts/` handle this themselves.
 
 ```sh
 arch -arm64 xcodegen generate
 arch -arm64 xcodebuild -scheme Grabit -derivedDataPath build test
-arch -arm64 xcodebuild -scheme Grabit -configuration Release \
-  -destination 'generic/platform=macOS' -derivedDataPath build build   # universal
 ```
-
-Use `arch -arm64 /bin/bash scripts/package.sh` for a local universal ZIP.
-Release reads optional, ignored `Signing.local.xcconfig`; see README.md.
-Without a signing identity, ad-hoc rebuilds may prompt again for Screen
-Recording access. Never submit to Apple without explicit authorization.
 
 Add focused unit tests for pure logic (border rendering, filename formatting,
 GIF encoding, settings). Capture and UI behavior is verified manually against
 the acceptance criteria in SPEC.md §8.
 
-## Updating the installed app
+## Running, releasing and installing
 
-Grabit does not auto-update. When asked to "build and install the update on
-this Mac", use this workflow. Ordinary builds must not replace the installed
-app. No GitHub release or notarization is needed for a personal update.
+macOS ties Screen Recording access to an app's signature. A build signed any
+other way sends the user into a System Settings loop, where the switch looks
+on but has no effect. Every copy the user runs must therefore be signed with
+the `Grabit Self-Signed` certificate, which the scripts do and check.
 
-1. Regenerate the project and run the tests above. If they pass, run
-   `arch -arm64 /bin/bash scripts/package.sh` to create `build/Grabit-local.zip`.
-2. Extract the ZIP to a temporary directory. Verify the app with
-   `codesign --verify --strict --deep` and compare `codesign -dv --verbose=4`
-   for the extracted and installed apps. Use the same Apple Development
-   identity via `Signing.local.xcconfig`. Stop before replacing the app if
-   signing changed or fell back to ad-hoc.
-3. Quit Grabit, replace `/Applications/Grabit.app` with the verified copy,
-   then run `open /Applications/Grabit.app`. Confirm the running executable
-   is under `/Applications`, not a build or extraction directory.
+- **Never** open an app from `build/Build/Products`, run the Debug app for the
+  user to test, or copy a build into `/Applications` by hand.
+- **Never** reset Screen Recording permission or replace the certificate to
+  work around a prompt. If a script reports a different identity, stop and
+  tell the user.
 
-Preserve user settings and do not reset Screen Recording permission during
-updates. Each Mac needs initial approval, which should carry over with the
-same signing identity. Reuse the same ZIP to update other personal Macs.
+| Task | Command |
+|---|---|
+| Let the user try a build | `scripts/try.sh` |
+| Return to the installed app | `scripts/try.sh --done` |
+| Publish a release and install it here | `scripts/release.sh 0.2.0` |
+| Install the latest release | `scripts/install.sh` |
+| Create the certificate (once) | `scripts/setup-signing.sh` |
+
+`try.sh` replaces the running copy, so there is only ever one Grabit in the
+menu bar. It doesn't change `/Applications`. Use it whenever the user asks to
+try, test or see a change, and run `--done` when they finish.
+
+`release.sh` publishes publicly, so run it only when the user asks for a
+release. Merge first: it requires a clean `main` that matches GitHub. It tests,
+builds, signs, publishes the GitHub release and tag, then installs that same
+download. The version comes from the argument, so don't edit `project.yml`.
+Releases are made on this Mac because the certificate's private key is only in
+its keychain. Never export the key, commit it, or add it to GitHub secrets.
+
+`--new-identity` is only for an intentional certificate change. The user then
+has to approve Screen Recording once more, so confirm with them first.
 
 ## Workflow
 
