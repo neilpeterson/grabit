@@ -14,11 +14,11 @@ enum CaptureFeedback {
     }
 
     static func showGIF(_ output: OutputAction, preview: Data? = nil, edit: (() -> Void)?) {
-        show(output, isGIF: true, preview: preview, open: edit.map { action in { _ in action() } })
+        show(output, isGIF: true, preview: preview, edit: edit)
     }
 
     static func show(_ output: OutputAction, isGIF: Bool = false, preview: Data? = nil,
-                     open: ((ScreenshotMode) -> Void)? = nil) {
+                     edit: (() -> Void)? = nil) {
         dismiss()
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) else { return }
         let text: String = switch output {
@@ -26,16 +26,15 @@ enum CaptureFeedback {
         case .file: isGIF ? "GIF saved" : "Screenshot saved"
         case .clipboard: "Copied to clipboard"
         }
-        let modes: [ScreenshotMode] = isGIF ? [.edit] : ScreenshotMode.allCases
         var views: [NSView] = [NSTextField(labelWithString: text)]
         if let thumbnail = preview.flatMap(thumbnail) { views.insert(thumbnail, at: 0) }
-        if let open {
+        if let edit {
             let separator = NSBox()
             separator.boxType = .separator
             separator.heightAnchor.constraint(equalToConstant: 16).isActive = true
             separator.widthAnchor.constraint(equalToConstant: 1).isActive = true
             views.append(separator)
-            views += modes.map { mode in HUDButton(mode.title) { open(mode) } }
+            views.append(HUDButton("Edit") { edit() })
         }
         let content = HUDView(views)
         let size = content.frame.size
@@ -44,7 +43,7 @@ enum CaptureFeedback {
         let hud = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         hud.level = .floating
         hud.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        hud.ignoresMouseEvents = open == nil
+        hud.ignoresMouseEvents = edit == nil
         hud.backgroundColor = .clear
         hud.isOpaque = false
         hud.hidesOnDeactivate = false
@@ -52,7 +51,7 @@ enum CaptureFeedback {
         panel = hud
         hud.orderFrontRegardless()
         dismissal = Task {
-            do { try await Task.sleep(for: .seconds(open == nil ? 1.4 : 4)) } catch { return }
+            do { try await Task.sleep(for: .seconds(edit == nil ? 1.4 : 4)) } catch { return }
             dismiss()
         }
     }

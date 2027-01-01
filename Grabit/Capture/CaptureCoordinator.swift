@@ -25,8 +25,8 @@ final class CaptureCoordinator {
     private var captureTask: Task<Void, Never>?
     var countdownChanged: ((Int?) -> Void)?
     var accessNeeded: ((Bool) -> Void)?
-    private(set) var lastScreenshot: Data?
-    var openLastScreenshot: ((ScreenshotMode) -> Void)?
+    let history: ScreenshotHistory
+    var openLastScreenshot: (() -> Void)?
     private(set) var lastGIF: GIFRecording?
     var openLastGIF: (() -> Void)?
 
@@ -35,7 +35,8 @@ final class CaptureCoordinator {
     private var recorder: GIFRecorder?
     private weak var hotkeys: HotkeyManager?
 
-    init(settings: SettingsStore, hotkeys: HotkeyManager? = nil) {
+    init(settings: SettingsStore, history: ScreenshotHistory, hotkeys: HotkeyManager? = nil) {
+        self.history = history
         self.settings = settings
         self.hotkeys = hotkeys
     }
@@ -137,6 +138,8 @@ final class CaptureCoordinator {
         let bordered = try BorderRenderer.render(image, width: options.borderWidth,
                                                  color: options.color.cgColor, isWindow: isWindow)
         let png = try PNGEncoder.encode(bordered)
+        // Keep it first so the capture can still be recovered if an output fails.
+        let historyResult = Result { try history.add(png) }
 
         if options.output != .file { try ClipboardWriter.writePNG(png, to: pasteboard) }
         if options.output != .clipboard {
@@ -144,14 +147,15 @@ final class CaptureCoordinator {
             do {
                 _ = try writer.writePNG(png)
             } catch where options.output == .both {
-                lastScreenshot = png
                 throw GrabitError.partialOutput("The screenshot is on the clipboard.", error)
             }
         }
-        lastScreenshot = png
+        do { try historyResult.get() } catch {
+            throw GrabitError.partialOutput("The screenshot was delivered, but previous screenshots couldn't be updated.", error)
+        }
         if options.sound { CaptureFeedback.playSound() }
         if options.confirmation {
-            CaptureFeedback.show(options.output, preview: png, open: openLastScreenshot)
+            CaptureFeedback.show(options.output, preview: png, edit: openLastScreenshot)
         }
     }
 

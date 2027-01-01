@@ -26,7 +26,8 @@ and simplicity matter more than breadth.
   frame cuts.
 - Video recording to MP4/MOV.
 - Scrolling capture.
-- Capture library or history.
+- A capture library with search, folders or unlimited history. Grabit keeps only
+  a short list of recent screenshots (FR-48).
 - Cloud upload or sharing integrations.
 - OCR.
 - Platforms other than macOS.
@@ -58,8 +59,7 @@ users must choose Open Anyway in System Settings.
 - FR-1: Runs as a menu bar app (`LSUIElement = YES`), so it has no Dock icon.
 - FR-2: The menu bar menu has these items: Capture Region, Capture Window,
   Capture Full Screen, Record GIF, Delayed Capture ▸ (3s / 5s / 10s),
-  View Last Screenshot…, Edit Last Screenshot…, Edit Last GIF…, Settings…,
-  and Quit.
+  Edit Last Screenshot…, Edit Last GIF…, Settings…, and Quit.
 - FR-3: Each menu item shows its current global hotkey.
 - FR-4: Launch at login is opt-in. Read registration from `SMAppService.mainApp`
   rather than storing a second preference. Link to Login Items when approval is required.
@@ -155,7 +155,7 @@ A single SwiftUI Settings window, persisted with `UserDefaults` except for
 the macOS-managed login item:
 
 - General: theme (FR-31), launch at login, sounds, confirmation HUD.
-- Capture: default delay.
+- Capture: default delay, number of previous screenshots to keep, and clearing them.
 - Border: enabled, width, color.
 - Output: action (Clipboard / File / Both), save folder, filename pattern.
 - GIF: fps, max duration, max dimension.
@@ -163,17 +163,15 @@ the macOS-managed login item:
 
 FR-31: Settings → General → Theme offers System (follow macOS, the default),
 Light, and Dark. The selection applies immediately to Grabit's interface,
-including the viewer, editor, and confirmation HUD, and persists across
+including the editor and confirmation HUD, and persists across
 launches. It does not change captured pixels or border colors.
 
 ### 5.9 Optional screenshot editing
 
 - FR-28: Deliver the original immediately using the configured destinations.
-  Retain only the latest screenshot PNG in memory until replaced or quit.
-  Offer View and Edit on the confirmation and View Last Screenshot and Edit
-  Last Screenshot in the menu, even when confirmations are disabled. View
-  opens a read-only preview with an in-place switch to Edit.
-  Viewing does not change the clipboard or saved file. GIFs do not replace it.
+  Offer Edit on the confirmation and Edit Last Screenshot in the menu, even
+  when confirmations are disabled. Opening a screenshot does not change the
+  clipboard or saved file.
 - FR-29: Drag from tail to tip for a red arrow or across a selected area for
   Gaussian blur. Allow repeated edits and undo. The editor scales the preview
   to fit but renders at original pixel dimensions with no additional border.
@@ -198,9 +196,9 @@ Grabit/
                   ScreenCapturer (ScreenCaptureKit), DelayTimer
   Recording/      GIFRecorder (SCStream), GIFEncoder (ImageIO), RecordingHUD
   Processing/     BorderRenderer, MarkupRenderer, TextAnnotation, GIFRecording
-  Editing/        ScreenshotEditor, GIFEditor
+  Editing/        ScreenshotEditor, ScreenshotStrip, GIFEditor
   Interface/      InterfaceStyle (shared window styling and toolbar items), HUD
-  Output/         ClipboardWriter, FileWriter, FilenameFormatter
+  Output/         ClipboardWriter, FileWriter, FilenameFormatter, ScreenshotHistory
   Hotkeys/        HotkeyManager
   Settings/       SettingsStore, SettingsView, SettingsWindow
   Permissions/    PermissionManager
@@ -236,11 +234,12 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
 3. M3: Global hotkeys and Settings, including System, Light, and Dark themes.
 4. M4: GIF recording.
 5. M5: Polish, launch at login, self-signed GitHub releases and local updates.
-6. M6: Read-only screenshot viewing and optional editing with arrows and blur.
+6. M6: Optional screenshot editing with arrows and blur.
 7. M7: GIF cuts, white app icon, blur shapes, and text (see §11).
 8. M8: Annotation transforms and GIF recording targets (see §12).
 9. M9: Non-destructive GIF timeline deletion and repeated edits (FR-40).
 10. M10: Consistent native interface across all screens (see §14).
+11. M11: One screenshot window with previous screenshots (see §15).
 
 ## 10. Decisions
 
@@ -264,17 +263,17 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
 - FR-34 **Blur shapes:** Square uses a square-cornered rectangle and Round
   uses an ellipse inside the dragged bounds. Blur only the selected area.
   These are masks, not drawn shapes.
-- FR-35 **Text:** Allow users to place text on a screenshot in Edit, undo it,
+- FR-35 **Text:** Allow users to place text on a screenshot, undo it,
   and include it in the copied PNG without changing the saved original.
 
 ## 12. Annotation transforms and GIF recording targets (M8)
 
-- FR-36 **Move:** In Edit, drag existing text, arrows, or either blur mask.
+- FR-36 **Move:** Drag existing text, arrows, or either blur mask.
   Recompute blur at its new location and restore the old area. Keep the
   original intact. Each completed gesture is one undo step.
 - FR-37 **Rotate:** Rotate selected text or arrows around their center with
   an on-canvas control. Undo reverses rotation. Selection controls never
-  appear in copied images, and View remains read-only.
+  appear in copied images.
 - FR-38 **Recording outline:** Show a persistent, click-through outline on
   the recorded area while recording. Track window movement, exclude Grabit
   controls and the outline from recordings, and remove them on stop or error.
@@ -297,9 +296,9 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
 - FR-41 **Native look:** Use standard macOS window chrome, controls and system
   colors around a neutral canvas. Highlight at most one action per window.
   Avoid gradients and decoration. Shared values live in `InterfaceStyle`.
-- FR-42 **Editor toolbar:** In Edit, the window toolbar holds icon tools
+- FR-42 **Editor toolbar:** The window toolbar holds icon tools
   (Arrow, Square Blur, Round Blur, Text), Undo, and Copy as the highlighted
-  action. View shows only Edit. Icon-only controls have tooltips and
+  action. Icon-only controls have tooltips and
   accessibility labels. Command-Z undoes, Return copies and Esc closes.
 - FR-43 **GIF editor:** Match the screenshot editor: Undo and a highlighted
   Export in the toolbar, with the frame controls and timeline below the canvas.
@@ -312,3 +311,19 @@ Pipeline: `Trigger (hotkey/menu) → [Delay] → Select → Capture → BorderRe
   tint the highlighted window.
 - FR-46 **Settings:** Use standard toolbar tabs in a window that fits each pane,
   with help text below its group and errors marked with an icon.
+
+## 15. One screenshot window and previous screenshots (M11)
+
+- FR-47 **One window:** Viewing and editing share one window. The tools are
+  always available and there is no read-only mode.
+- FR-48 **Previous screenshots:** Show recent screenshots as thumbnails along the
+  bottom of the editor, oldest to newest, with the current one outlined. Hide the
+  strip when there is only one. Click a thumbnail or press Left or Right to
+  move. Keep edits and undo for each screenshot until the window closes. A new
+  capture joins the strip without changing what is being edited. GIFs are not included.
+- FR-49 **Storage:** Keep the last 10 by default (1–50 in Settings) in
+  `~/Library/Application Support/<bundle identifier>/Screenshots`, readable only
+  by the user, so they survive quitting and updating. Include captures sent only to
+  the clipboard. Delete older ones after the next capture. Settings can clear
+  them all after a confirmation; files in the save folder are never affected. If
+  they can't be written, still deliver the capture and report the problem.

@@ -7,7 +7,8 @@ final class PermissionManagerTests: XCTestCase {
     @MainActor
     func testPermissionGuidanceSurvivesCountdownAndClearsOnSuccess() {
         let settings = SettingsStore()
-        let coordinator = CaptureCoordinator(settings: settings)
+        let coordinator = CaptureCoordinator(settings: settings, history: ScreenshotHistory(directory: FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)) { 10 })
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         defer { NSStatusBar.system.removeStatusItem(item) }
         let controller = MenuBarController(coordinator: coordinator, settings: settings,

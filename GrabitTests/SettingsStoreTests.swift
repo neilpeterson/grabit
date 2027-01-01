@@ -33,6 +33,8 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(upgraded.value.theme, .system)
         upgraded.value.theme = .dark
         XCTAssertEqual(upgraded.value.gif, GIFSettings())
+        XCTAssertEqual(upgraded.value.previousScreenshots, 10)
+        upgraded.value.previousScreenshots = 20
         upgraded.value.gif.fps = 15
         upgraded.value.gif.duration = 8
         upgraded.value.gif.limitSize = false
@@ -43,12 +45,15 @@ final class SettingsStoreTests: XCTestCase {
 
     func testChangingOutputAndBorderAffectsNextImageWithoutRestart() throws {
         let store = SettingsStore(defaults: try isolatedDefaults())
-        let coordinator = CaptureCoordinator(settings: store)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let historyDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let coordinator = CaptureCoordinator(settings: store, history: ScreenshotHistory(directory: historyDirectory) { 10 })
+        func lastScreenshot() throws -> Data { try Data(contentsOf: XCTUnwrap(coordinator.history.items.last).url) }
         let board = NSPasteboard.withUniqueName()
         defer {
             board.releaseGlobally()
             try? FileManager.default.removeItem(at: directory)
+            try? FileManager.default.removeItem(at: historyDirectory)
         }
         let context = try XCTUnwrap(CGContext(data: nil, width: 10, height: 12, bitsPerComponent: 8, bytesPerRow: 0,
                                              space: CGColorSpaceCreateDeviceRGB(),
@@ -62,7 +67,7 @@ final class SettingsStoreTests: XCTestCase {
         store.value.width = 3
         try coordinator.deliver(image, pasteboard: board)
         let data = try XCTUnwrap(board.data(forType: .png))
-        XCTAssertEqual(coordinator.lastScreenshot, data)
+        XCTAssertEqual(try lastScreenshot(), data)
         XCTAssertEqual(NSBitmapImageRep(data: data)?.pixelsWide, 16)
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
 
@@ -70,7 +75,7 @@ final class SettingsStoreTests: XCTestCase {
         store.value.border = false
         try coordinator.deliver(image, pasteboard: board)
         let file = try Data(contentsOf: directory.appendingPathComponent("Sample.png"))
-        XCTAssertEqual(coordinator.lastScreenshot, file)
+        XCTAssertEqual(try lastScreenshot(), file)
         XCTAssertEqual(NSBitmapImageRep(data: file)?.pixelsWide, 10)
         XCTAssertEqual(board.data(forType: .png), data)
 

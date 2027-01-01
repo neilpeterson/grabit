@@ -52,6 +52,9 @@ struct GeneralSettings: View {
 
 struct CaptureSettingsPane: View {
     @ObservedObject var store: SettingsStore
+    let history: ScreenshotHistory
+    @State private var confirmingClear = false
+    @State private var clearError: String?
 
     var body: some View {
         Form {
@@ -63,6 +66,25 @@ struct CaptureSettingsPane: View {
             } footer: {
                 SettingsNote("Applies to menu captures and hotkeys. Delayed Capture overrides this for one shot.")
             }
+            Section {
+                Stepper("Keep the last \(store.value.previousScreenshots)", value: $store.value.previousScreenshots, in: 1...50)
+                Button("Clear Previous Screenshots…") { confirmingClear = true }
+                if let clearError { SettingsError(clearError) }
+            } header: {
+                Text("Previous screenshots")
+            } footer: {
+                SettingsNote("Kept on this Mac to browse in the editor, including captures sent only to the clipboard. Older ones are deleted after the next capture.")
+            }
+        }
+        .confirmationDialog("Clear previous screenshots?", isPresented: $confirmingClear) {
+            Button("Clear", role: .destructive) {
+                do {
+                    try history.removeAll()
+                    clearError = nil
+                } catch { clearError = "Couldn't clear previous screenshots: \(error.localizedDescription)" }
+            }
+        } message: {
+            Text("This closes the screenshot editor and can't be undone. Files in your save folder aren't affected.")
         }
     }
 }

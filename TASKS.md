@@ -191,3 +191,10 @@ references point to SPEC.md. Check off each task as it is completed.
 - [x] Selection overlay outline, size label and window tint (FR-45)
 - [x] Settings as toolbar tabs (FR-46)
 - [ ] Manual: check window selection, GIF recording and the confirmation in real use
+
+## M11 — One screenshot window and previous screenshots
+
+- [x] Combine the viewer and editor, with one Edit button and menu item (FR-47)
+- [x] Browse previous screenshots with thumbnails or the arrow keys, keeping edits (FR-48)
+- [x] Keep the last 10 on disk, with a limit and Clear in Settings (FR-49)
+- [ ] Manual: check browsing with real captures, including after quitting and updating

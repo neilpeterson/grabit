@@ -4,12 +4,12 @@ import SwiftUI
 final class SettingsTabs: NSTabViewController {
     private let hotkeys: HotkeyManager
 
-    init(store: SettingsStore, hotkeys: HotkeyManager) {
+    init(store: SettingsStore, history: ScreenshotHistory, hotkeys: HotkeyManager) {
         self.hotkeys = hotkeys
         super.init(nibName: nil, bundle: nil)
         tabStyle = .toolbar
         add("General", "gearshape", GeneralSettings(store: store))
-        add("Capture", "camera", CaptureSettingsPane(store: store))
+        add("Capture", "camera", CaptureSettingsPane(store: store, history: history))
         add("Border", "square.dashed", BorderSettings(store: store))
         add("Output", "folder", OutputSettings(store: store))
         add("GIF", "film", GIFSettingsPane(store: store))
