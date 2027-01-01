@@ -40,7 +40,9 @@ build_app() {
     rm -rf "$1"
     mkdir -p "$(dirname "$1")"
     ditto "$product" "$1"
-    codesign --force --options runtime --timestamp=none ${keychain:+--keychain "$keychain"} --sign "$identity" "$1"
+    # A key that hasn't been approved waits on a hidden prompt, so give up after 20 seconds.
+    perl -e 'alarm 20; exec @ARGV' codesign --force --options runtime --timestamp=none ${keychain:+--keychain "$keychain"} --sign "$identity" "$1" ||
+        fail "signing failed. If macOS asked about a key, choose Deny, then run scripts/setup-signing.sh in Terminal."
     codesign --verify --strict --deep "$1"
     local architectures arch
     architectures=$(xcrun lipo -archs "$1/Contents/MacOS/Grabit")

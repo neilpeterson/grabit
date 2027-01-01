@@ -69,7 +69,7 @@ the `Grabit Self-Signed` certificate, which the scripts do and check.
 | Return to the installed app | `scripts/try.sh --done` |
 | Publish a release and install it here | `scripts/release.sh 0.2.0` |
 | Install the latest release | `scripts/install.sh` |
-| Create the certificate (once) | `scripts/setup-signing.sh` |
+| Create and approve the certificate (once; the user runs it in Terminal) | `scripts/setup-signing.sh` |
 
 `try.sh` replaces the running copy, so there is only ever one Grabit in the
 menu bar. It doesn't change `/Applications`. Use it whenever the user asks to
@@ -83,7 +83,9 @@ Releases are made on this Mac because the certificate's private key is only in
 its keychain. Never export the key, commit it, or add it to GitHub secrets.
 
 `--new-identity` is only for an intentional certificate change. The user then
-has to approve Screen Recording once more, so confirm with them first.
+has to approve Screen Recording once more, so confirm with them first. The old
+entry can look switched on without applying, so they should remove Grabit from
+the Screen Recording list with the minus button before approving it again.
 
 ## Workflow
 
