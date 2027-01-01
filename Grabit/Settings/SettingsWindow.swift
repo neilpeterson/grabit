@@ -14,6 +14,7 @@ final class SettingsTabs: NSTabViewController {
         add("Output", "folder", OutputSettings(store: store))
         add("GIF", "film", GIFSettingsPane(store: store))
         add("Hotkeys", "keyboard", HotkeySettings(store: store, hotkeys: hotkeys))
+        add("About", "info.circle", AboutSettings())
     }
 
     required init?(coder: NSCoder) { nil }

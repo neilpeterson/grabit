@@ -13,7 +13,9 @@ case ${1:-} in
 *) fail "usage: scripts/try.sh [--done]" ;;
 esac
 
-build_app "$test_app.new"
+# Settings > About shows this, so a test build is easy to tell from a release.
+version=$(plutil -extract CFBundleShortVersionString raw "$installed/Contents/Info.plist" 2>/dev/null) || version=0
+build_app "$test_app.new" "$version-test"
 if [[ -d $installed ]] && ! same_identity "$installed" "$test_app.new"; then
     fail "this build has a different identity from $installed, so macOS would ask for Screen Recording
 access again. Install a release with scripts/install.sh --new-identity first."
